@@ -1,4 +1,5 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
+import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore'
+import { db, isFirebaseConfigured } from '../lib/firebase.ts'
 import type { Database } from '../types/database.types.ts'
 
 export type PublicationEventRow = Database['public']['Tables']['publication_events']['Row']
@@ -18,25 +19,24 @@ export const activityService = {
    * Fetch real publication events and activity logs for the authenticated student.
    */
   async getUserActivities(userId: string): Promise<{ data: UserActivity[]; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { data: [], error: null }
     }
 
     try {
-      const { data, error } = await supabase
-        .from('publication_events')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(10)
-
-      if (error) throw error
-
-      if (!data || data.length === 0) {
+      const q = query(
+        collection(db, 'publication_events'),
+        where('user_id', '==', userId),
+        orderBy('created_at', 'desc'),
+        limit(10),
+      )
+      const snaps = await getDocs(q)
+      if (snaps.empty) {
         return { data: [], error: null }
       }
 
-      const activities: UserActivity[] = data.map((evt) => {
+      const activities: UserActivity[] = snaps.docs.map((docSnap) => {
+        const evt = docSnap.data() as PublicationEventRow
         let title: string
         let description: string
         let category: UserActivity['category']
@@ -77,17 +77,18 @@ export const activityService = {
             iconType = 'globe'
         }
 
-        const date = new Date(evt.created_at)
+        const createdAt = evt.created_at || new Date().toISOString()
+        const date = new Date(createdAt)
         const timeAgo = formatTimeAgo(date)
 
         return {
-          id: evt.id,
+          id: docSnap.id,
           title,
           description,
           timestamp: timeAgo,
           category,
           iconType,
-          createdAt: evt.created_at,
+          createdAt,
         }
       })
 

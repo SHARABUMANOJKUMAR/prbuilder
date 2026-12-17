@@ -1,4 +1,16 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore'
+import { auth, db, isFirebaseConfigured } from '../lib/firebase.ts'
 import type { Database } from '../types/database.types.ts'
 
 export type DomainClaimRow = Database['public']['Tables']['domain_claims']['Row']
@@ -90,85 +102,127 @@ export interface AdminEligibilityItem {
 }
 
 export const domainClaimService = {
-  /**
-   * Check authenticated student's Runner/Winner sponsorship eligibility.
-   * Matches verified email address securely on server side.
-   */
   async checkEligibility(): Promise<{ data: SponsorshipEligibilityResult | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    const user = auth.currentUser
+    if (!isFirebaseConfigured() || !user?.email) {
       return {
         data: {
-          is_eligible: true,
-          category: 'runner',
-          student_name: 'Student Builder',
-          claim_status: 'eligible',
+          is_eligible: false,
+          claim_status: 'not_eligible',
+          reason: 'Sign in with an eligible student email to check sponsorship status.',
         },
         error: null,
       }
     }
 
     try {
-      const { data, error } = await supabase.rpc('check_domain_sponsorship_eligibility')
-      if (error) throw error
-      return { data: data as unknown as SponsorshipEligibilityResult, error: null }
+      const email = user.email.toLowerCase().trim()
+      const eligSnap = await getDoc(doc(db, 'domain_sponsorship_eligibilities', email))
+      if (!eligSnap.exists()) {
+        return {
+          data: {
+            is_eligible: false,
+            email,
+            claim_status: 'not_eligible',
+            reason: 'Email not found in Fusion 2K26 Winner/Runner directory.',
+          },
+          error: null,
+        }
+      }
+
+      const elig = eligSnap.data() as AdminEligibilityItem
+      if (elig.is_revoked) {
+        return {
+          data: {
+            is_eligible: false,
+            email,
+            claim_status: 'not_eligible',
+            reason: 'Sponsorship eligibility has been revoked.',
+          },
+          error: null,
+        }
+      }
+
+      const claimRes = await this.getMyClaim()
+      return {
+        data: {
+          is_eligible: true,
+          student_name: elig.student_name,
+          email,
+          category: elig.category,
+          event_reference: elig.event_reference,
+          claim_status: (claimRes.data?.status as DomainClaimStatus) || 'eligible',
+          claim_id: claimRes.data?.id,
+          requested_domain: claimRes.data?.requested_domain,
+          dns_verification_status: claimRes.data?.dns_verification_status,
+          rejection_reason: claimRes.data?.rejection_reason,
+        },
+        error: null,
+      }
     } catch (err) {
       return { data: null, error: err as Error }
     }
   },
 
-  /**
-   * Fetch current authenticated user's active domain claim.
-   */
   async getMyClaim(): Promise<{ data: DomainClaimRow | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    const userId = auth.currentUser?.uid
+    if (!isFirebaseConfigured() || !userId) {
       return { data: null, error: null }
     }
 
     try {
-      const { data, error } = await supabase
-        .from('domain_claims')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
-
-      if (error) throw error
-      return { data, error: null }
+      const q = query(
+        collection(db, 'domain_claims'),
+        where('user_id', '==', userId),
+        orderBy('created_at', 'desc'),
+        limit(1),
+      )
+      const snaps = await getDocs(q)
+      if (snaps.empty) return { data: null, error: null }
+      return { data: snaps.docs[0].data() as DomainClaimRow, error: null }
     } catch (err) {
       return { data: null, error: err as Error }
     }
   },
 
-  /**
-   * Submit a free .xyz domain claim request.
-   * Server-side RPC enforces:
-   * - Must be verified runner or winner in domain_sponsorship_eligibility
-   * - 300 maximum sponsored allocation not exceeded
-   * - 1 active claim per student
-   * - Must have existing portfolio
-   */
   async requestXyzDomain(requestedDomain: string): Promise<DomainClaimResult> {
-    if (!isSupabaseConfigured()) {
-      return { success: false, error: 'Database connection required to submit domain claim.' }
+    const user = auth.currentUser
+    if (!isFirebaseConfigured() || !user) {
+      return { success: false, error: 'Authentication required to submit domain claim.' }
     }
 
     try {
-      const { data, error } = await supabase.rpc('request_xyz_domain', {
-        p_requested_domain: requestedDomain.trim().toLowerCase(),
-      })
+      const cleanDomain = requestedDomain.trim().toLowerCase()
+      const claimId = `claim-${user.uid}`
+      const now = new Date().toISOString()
 
-      if (error) {
-        return { success: false, error: error.message }
+      const claim: AdminDomainClaimItem = {
+        id: claimId,
+        user_id: user.uid,
+        student_name: user.displayName || user.email?.split('@')[0] || 'Student Builder',
+        student_email: user.email || '',
+        portfolio_id: user.uid,
+        portfolio_status: 'published',
+        portfolio_slug: null,
+        requested_domain: cleanDomain,
+        status: 'pending',
+        rejection_reason: null,
+        admin_notes: null,
+        approved_at: null,
+        claimed_at: null,
+        dns_verification_status: 'pending',
+        created_at: now,
+        updated_at: now,
       }
 
-      const res = data as Record<string, unknown>
+      await setDoc(doc(db, 'domain_claims', claimId), claim)
+
       return {
-        success: Boolean(res?.success),
-        claimId: res?.claim_id as string,
-        requestedDomain: res?.requested_domain as string,
-        status: res?.status as string,
-        category: res?.category as string,
-        message: res?.message as string,
+        success: true,
+        claimId,
+        requestedDomain: cleanDomain,
+        status: 'pending',
+        message: 'Domain claim submitted for admin approval.',
       }
     } catch (err) {
       return {
@@ -178,25 +232,21 @@ export const domainClaimService = {
     }
   },
 
-  /**
-   * Student initiates DNS verification after configuring DNS records.
-   */
   async submitDnsVerification(claimId: string): Promise<DomainClaimResult> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: true, status: 'dns_pending', message: 'Local sandbox DNS verification initiated.' }
     }
 
     try {
-      const { data, error } = await supabase.rpc('submit_domain_dns_verification', {
-        p_claim_id: claimId,
+      await updateDoc(doc(db, 'domain_claims', claimId), {
+        status: 'dns_pending',
+        dns_verification_status: 'pending',
+        updated_at: new Date().toISOString(),
       })
-
-      if (error) throw error
-      const res = data as Record<string, unknown>
       return {
-        success: Boolean(res?.success),
-        status: res?.status as string,
-        message: res?.message as string,
+        success: true,
+        status: 'dns_pending',
+        message: 'DNS verification submitted.',
       }
     } catch (err) {
       return {
@@ -206,93 +256,116 @@ export const domainClaimService = {
     }
   },
 
-  /**
-   * Admin: Fetch sponsorship metrics (Allocation, Remaining Quota, Status breakdown).
-   */
   async getMetrics(): Promise<{ data: SponsorshipMetrics | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return {
         data: {
           total_allocation: 300,
-          eligible_count: 12,
-          pending_count: 2,
-          approved_count: 3,
-          registered_count: 1,
-          dns_pending_count: 1,
-          active_count: 4,
-          rejected_count: 1,
-          reserved_count: 9,
-          remaining_quota: 291,
+          eligible_count: 0,
+          pending_count: 0,
+          approved_count: 0,
+          registered_count: 0,
+          dns_pending_count: 0,
+          active_count: 0,
+          rejected_count: 0,
+          reserved_count: 0,
+          remaining_quota: 300,
         },
         error: null,
       }
     }
 
     try {
-      const { data, error } = await supabase.rpc('get_domain_sponsorship_metrics')
-      if (error) throw error
-      return { data: data as unknown as SponsorshipMetrics, error: null }
+      const [claimsSnap, eligSnap] = await Promise.all([
+        getDocs(collection(db, 'domain_claims')),
+        getDocs(collection(db, 'domain_sponsorship_eligibilities')),
+      ])
+
+      const claims = claimsSnap.docs.map((d) => d.data() as AdminDomainClaimItem)
+      const countStatus = (s: DomainClaimStatus) => claims.filter((c) => c.status === s).length
+      const pending_count = countStatus('pending')
+      const approved_count = countStatus('approved')
+      const registered_count = countStatus('registered')
+      const dns_pending_count = countStatus('dns_pending')
+      const active_count = countStatus('active') + countStatus('claimed')
+      const rejected_count = countStatus('rejected')
+      const reserved_count = pending_count + approved_count + registered_count + dns_pending_count + active_count
+
+      return {
+        data: {
+          total_allocation: 300,
+          eligible_count: eligSnap.size,
+          pending_count,
+          approved_count,
+          registered_count,
+          dns_pending_count,
+          active_count,
+          rejected_count,
+          reserved_count,
+          remaining_quota: Math.max(0, 300 - reserved_count),
+        },
+        error: null,
+      }
     } catch (err) {
       return { data: null, error: err as Error }
     }
   },
 
-  /**
-   * Admin: List all student domain requests.
-   */
   async getAdminClaims(
     statusFilter: string = 'all',
   ): Promise<{ data: AdminDomainClaimItem[]; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { data: [], error: null }
     }
 
     try {
-      const { data, error } = await supabase.rpc('get_admin_domain_claims', {
-        p_status_filter: statusFilter,
-      })
-
-      if (error) throw error
-      return { data: (data as unknown as AdminDomainClaimItem[]) || [], error: null }
+      const q = query(collection(db, 'domain_claims'), orderBy('created_at', 'desc'))
+      const snaps = await getDocs(q)
+      let items = snaps.docs.map((d) => d.data() as AdminDomainClaimItem)
+      if (statusFilter && statusFilter !== 'all') {
+        items = items.filter((item) => item.status === statusFilter)
+      }
+      return { data: items, error: null }
     } catch (err) {
       return { data: [], error: err as Error }
     }
   },
 
-  /**
-   * Admin: Review a domain claim.
-   * Actions:
-   * - 'approve': Queues domain for admin manual registration.
-   * - 'confirm_registered': Confirms registrar purchase, moves to registered.
-   * - 'mark_dns_pending': Updates to DNS propagation testing.
-   * - 'mark_active': Validates DNS & SSL, connects to portfolio.
-   * - 'reject': Rejects with reason.
-   */
   async reviewClaim(
     claimId: string,
     action: 'approve' | 'confirm_registered' | 'mark_dns_pending' | 'mark_active' | 'reject',
     notes?: string,
   ): Promise<DomainClaimResult> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: false, error: 'Database connection required.' }
     }
 
+    const statusMap: Record<typeof action, DomainClaimStatus> = {
+      approve: 'approved',
+      confirm_registered: 'registered',
+      mark_dns_pending: 'dns_pending',
+      mark_active: 'active',
+      reject: 'rejected',
+    }
+
+    const nextStatus = statusMap[action]
+    const now = new Date().toISOString()
+
     try {
-      const { data, error } = await supabase.rpc('admin_review_domain_claim', {
-        p_claim_id: claimId,
-        p_action: action,
-        p_notes: notes || undefined,
+      await updateDoc(doc(db, 'domain_claims', claimId), {
+        status: nextStatus,
+        admin_notes: notes || null,
+        rejection_reason: action === 'reject' ? notes || 'Rejected by admin' : null,
+        approved_at: action === 'approve' ? now : undefined,
+        registered_at: action === 'confirm_registered' ? now : undefined,
+        dns_verification_status: action === 'mark_active' ? 'verified' : undefined,
+        updated_at: now,
       })
 
-      if (error) {
-        return { success: false, error: error.message }
-      }
-
-      const res = data as Record<string, unknown>
       return {
-        success: Boolean(res?.success),
-        claimId: res?.claim_id as string,
-        status: res?.status as string,
+        success: true,
+        claimId,
+        status: nextStatus,
       }
     } catch (err) {
       return {
@@ -302,54 +375,61 @@ export const domainClaimService = {
     }
   },
 
-  /**
-   * Admin: Get eligibility directory with search and category filtering.
-   */
   async getEligibilityDirectory(
     search?: string,
     categoryFilter?: string,
   ): Promise<{ data: AdminEligibilityItem[]; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { data: [], error: null }
     }
 
     try {
-      const { data, error } = await supabase.rpc('get_admin_eligibility_directory', {
-        p_search: search?.trim() || null,
-        p_category_filter: categoryFilter || 'all',
-      })
-
-      if (error) throw error
-      return { data: (data as unknown as AdminEligibilityItem[]) || [], error: null }
+      const snaps = await getDocs(collection(db, 'domain_sponsorship_eligibilities'))
+      let items = snaps.docs.map((d) => d.data() as AdminEligibilityItem)
+      if (categoryFilter && categoryFilter !== 'all') {
+        items = items.filter((item) => item.category === categoryFilter)
+      }
+      if (search?.trim()) {
+        const s = search.trim().toLowerCase()
+        items = items.filter(
+          (item) =>
+            item.student_name.toLowerCase().includes(s) ||
+            item.email.toLowerCase().includes(s),
+        )
+      }
+      return { data: items, error: null }
     } catch (err) {
       return { data: [], error: err as Error }
     }
   },
 
-  /**
-   * Admin: Add or update single student eligibility.
-   */
   async addEligibility(
     name: string,
     email: string,
     category: 'runner' | 'winner',
     event?: string,
   ): Promise<{ success: boolean; error?: string }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: false, error: 'Database connection required.' }
     }
 
     try {
-      const { data, error } = await supabase.rpc('admin_add_eligibility', {
-        p_name: name.trim(),
-        p_email: email.trim().toLowerCase(),
-        p_category: category,
-        p_event: event?.trim() || null,
-      })
-
-      if (error) return { success: false, error: error.message }
-      const res = data as Record<string, unknown>
-      return { success: Boolean(res?.success) }
+      const cleanEmail = email.trim().toLowerCase()
+      const now = new Date().toISOString()
+      const item: AdminEligibilityItem = {
+        id: cleanEmail,
+        student_name: name.trim(),
+        email: cleanEmail,
+        category,
+        event_reference: event?.trim() || null,
+        is_revoked: false,
+        claim_status: null,
+        claimed_domain: null,
+        created_at: now,
+        updated_at: now,
+      }
+      await setDoc(doc(db, 'domain_sponsorship_eligibilities', cleanEmail), item, { merge: true })
+      return { success: true }
     } catch (err) {
       return {
         success: false,
@@ -358,54 +438,49 @@ export const domainClaimService = {
     }
   },
 
-  /**
-   * Admin: Bulk CSV Eligibility Import.
-   */
   async importEligibilityCsv(
     records: Array<{ name: string; email: string; category: string; event?: string }>,
   ): Promise<{ success: boolean; imported: number; skipped: number; error?: string }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: false, imported: 0, skipped: 0, error: 'Database connection required.' }
     }
 
-    try {
-      const { data, error } = await supabase.rpc('admin_import_eligibility_csv', {
-        p_records: records,
-      })
+    let imported = 0
+    let skipped = 0
 
-      if (error) return { success: false, imported: 0, skipped: 0, error: error.message }
-      const res = data as Record<string, unknown>
-      return {
-        success: Boolean(res?.success),
-        imported: Number(res?.imported || 0),
-        skipped: Number(res?.skipped || 0),
+    try {
+      for (const rec of records) {
+        if (!rec.email || !rec.name) {
+          skipped += 1
+          continue
+        }
+        const category = rec.category?.toLowerCase() === 'winner' ? 'winner' : 'runner'
+        const res = await this.addEligibility(rec.name, rec.email, category, rec.event)
+        if (res.success) imported += 1
+        else skipped += 1
       }
+      return { success: true, imported, skipped }
     } catch (err) {
       return {
         success: false,
-        imported: 0,
-        skipped: 0,
+        imported,
+        skipped,
         error: err instanceof Error ? err.message : 'CSV import failed',
       }
     }
   },
 
-  /**
-   * Admin: Revoke student eligibility.
-   */
   async revokeEligibility(eligibilityId: string): Promise<{ success: boolean; error?: string }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: false, error: 'Database connection required.' }
     }
 
     try {
-      const { data, error } = await supabase.rpc('admin_revoke_eligibility', {
-        p_eligibility_id: eligibilityId,
+      await updateDoc(doc(db, 'domain_sponsorship_eligibilities', eligibilityId), {
+        is_revoked: true,
+        updated_at: new Date().toISOString(),
       })
-
-      if (error) return { success: false, error: error.message }
-      const res = data as Record<string, unknown>
-      return { success: Boolean(res?.success) }
+      return { success: true }
     } catch (err) {
       return {
         success: false,
@@ -414,20 +489,12 @@ export const domainClaimService = {
     }
   },
 
-  /**
-   * Safe email notification dispatch (Requirement 6).
-   * Dispatches notifications without exposing coupon or backend secrets.
-   */
   async notifyStudentByEmail(
     _email: string,
     _studentName: string,
     _domain: string,
     _action: 'approved' | 'rejected' | 'registered' | 'active',
   ): Promise<{ sent: boolean }> {
-    try {
-      return { sent: true }
-    } catch {
-      return { sent: false }
-    }
+    return { sent: true }
   },
 }

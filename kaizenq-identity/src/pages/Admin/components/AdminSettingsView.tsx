@@ -6,13 +6,13 @@ import {
   CheckCircle2,
   Lock,
 } from 'lucide-react'
-import { isSupabaseConfigured, getBaseAppUrl } from '../../../lib/supabase.ts'
+import { isFirebaseConfigured, getBaseAppUrl } from '../../../lib/firebase.ts'
 import { getPlatformDomain } from '../../../lib/domainUtils.ts'
 import { useAuth } from '../../../app/providers/AuthContext.tsx'
 
 export const AdminSettingsView: React.FC = () => {
   const { user, profile } = useAuth()
-  const isConfigured = isSupabaseConfigured()
+  const isConfigured = isFirebaseConfigured()
 
   return (
     <div className="space-y-6">
@@ -32,9 +32,9 @@ export const AdminSettingsView: React.FC = () => {
           <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
             <Database className="w-5 h-5" />
           </div>
-          <h3 className="font-semibold text-slate-900 text-sm">PostgreSQL Supabase</h3>
+          <h3 className="font-semibold text-slate-900 text-sm">Cloud Firestore Enterprise</h3>
           <p className="text-xs text-slate-500">
-            Full-stack database with strict Row Level Security (RLS) policies isolating student data.
+            Firebase Authentication and Firestore Security Rules isolating student data.
           </p>
           <div className="pt-2 flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -79,7 +79,7 @@ export const AdminSettingsView: React.FC = () => {
 
         <div className="divide-y divide-slate-100 text-xs">
           <div className="py-3 flex items-center justify-between">
-            <span className="text-slate-500 font-medium">Supabase Backend Status:</span>
+            <span className="text-slate-500 font-medium">Firebase Backend Status:</span>
             <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               {isConfigured ? 'Production Live' : 'Local Fallback'}

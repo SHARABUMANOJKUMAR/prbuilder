@@ -1,9 +1,51 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
-import type { User, Session, AuthError } from '@supabase/supabase-js'
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  sendPasswordResetEmail,
+  updatePassword as firebaseUpdatePassword,
+  sendEmailVerification,
+  updateProfile as firebaseUpdateProfile,
+  GoogleAuthProvider,
+  signInWithPopup,
+  onAuthStateChanged,
+  type User as FirebaseUser,
+} from 'firebase/auth'
+import { auth, isFirebaseConfigured } from '../lib/firebase.ts'
+
+export interface AppUser {
+  id: string
+  uid: string
+  email: string | null
+  displayName: string | null
+  photoURL: string | null
+  emailVerified: boolean
+  created_at: string
+  user_metadata: {
+    display_name?: string
+    full_name?: string
+    name?: string
+    avatar_url?: string | null
+    picture?: string | null
+    headline?: string
+    role?: string
+    [key: string]: unknown
+  }
+  app_metadata: {
+    provider?: string
+    role?: string
+    [key: string]: unknown
+  }
+}
+
+export interface AppSession {
+  user: AppUser
+  access_token: string
+}
 
 export interface AuthResponse<T = unknown> {
   data: T | null
-  error: AuthError | Error | null
+  error: Error | null
 }
 
 export const VALID_APPLICATION_ROUTES = [
@@ -20,6 +62,57 @@ export const VALID_APPLICATION_ROUTES = [
 
 export type ValidApplicationRoute = (typeof VALID_APPLICATION_ROUTES)[number]
 
+export function toAppUser(fbUser: FirebaseUser): AppUser {
+  const providerId = fbUser.providerData?.[0]?.providerId || 'password'
+  return {
+    id: fbUser.uid,
+    uid: fbUser.uid,
+    email: fbUser.email,
+    displayName: fbUser.displayName,
+    photoURL: fbUser.photoURL,
+    emailVerified: fbUser.emailVerified,
+    created_at: fbUser.metadata?.creationTime
+      ? new Date(fbUser.metadata.creationTime).toISOString()
+      : new Date().toISOString(),
+    user_metadata: {
+      display_name: fbUser.displayName || undefined,
+      full_name: fbUser.displayName || undefined,
+      name: fbUser.displayName || undefined,
+      avatar_url: fbUser.photoURL,
+      picture: fbUser.photoURL,
+    },
+    app_metadata: {
+      provider: providerId,
+    },
+  }
+}
+
+function mapFirebaseAuthError(err: unknown): Error {
+  const code = (err as { code?: string })?.code || ''
+  const message = (err as { message?: string })?.message || 'Authentication failed.'
+
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return new Error('An account with this email already exists. Please sign in instead.')
+    case 'auth/invalid-email':
+      return new Error('Please enter a valid email address.')
+    case 'auth/weak-password':
+      return new Error('Password should be at least 6 characters long.')
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return new Error('Invalid email or password. Please check your credentials and try again.')
+    case 'auth/too-many-requests':
+      return new Error('Too many attempts. Please wait a moment and try again.')
+    case 'auth/popup-closed-by-user':
+      return new Error('Google sign-in was cancelled.')
+    case 'auth/unauthorized-domain':
+      return new Error('This domain is not authorized for Google Sign-In in Firebase Console.')
+    default:
+      return err instanceof Error ? err : new Error(message)
+  }
+}
+
 /**
  * Validates a redirect destination route, strictly mitigating open-redirect vulnerabilities.
  * Only permits known, safe internal application paths. Defaults to 'dashboard'.
@@ -28,7 +121,6 @@ export function validateRedirectRoute(route: string | null | undefined): string 
   if (!route || typeof route !== 'string') return 'dashboard'
   const trimmed = route.trim()
 
-  // Reject external protocol schemes, relative URL escapes, and script schemes
   if (
     trimmed.includes('://') ||
     trimmed.startsWith('//') ||
@@ -45,17 +137,11 @@ export function validateRedirectRoute(route: string | null | undefined): string 
   const isKnown = VALID_APPLICATION_ROUTES.includes(trimmed as ValidApplicationRoute)
   if (!isKnown) return 'dashboard'
 
-  // Post-auth destination defaults to 'dashboard' if pointing to public landing or auth page
   if (trimmed === 'home') return 'dashboard'
 
   return trimmed
 }
 
-/**
- * Returns the authoritative origin for authentication callbacks and redirects.
- * Prioritizes window.location.origin during browser runtime,
- * falling back to VITE_APP_URL or the production site https://www.prbuilder.xyz.
- */
 export const getAuthRedirectBaseUrl = (): string => {
   if (typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin
@@ -80,140 +166,155 @@ export const authService = {
   /**
    * Register a new student account using email and password.
    */
-  async signUp(email: string, password: string, displayName?: string): Promise<AuthResponse<{ user: User | null; session: Session | null }>> {
-    if (!isSupabaseConfigured()) {
+  async signUp(
+    email: string,
+    password: string,
+    displayName?: string,
+  ): Promise<AuthResponse<{ user: AppUser | null; session: AppSession | null }>> {
+    if (!isFirebaseConfigured()) {
       return {
         data: null,
-        error: new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'),
+        error: new Error('Firebase is not configured.'),
       }
     }
 
-    const redirectUrl = `${getAuthRedirectBaseUrl()}/auth?type=signup`
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password)
+      const resolvedName = (displayName || email.split('@')[0] || 'Student Builder').trim()
+      if (resolvedName) {
+        await firebaseUpdateProfile(cred.user, { displayName: resolvedName }).catch(() => {})
+      }
+      await sendEmailVerification(cred.user).catch(() => {})
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
+      const appUser = toAppUser(cred.user)
+      const token = await cred.user.getIdToken()
+      return {
         data: {
-          display_name: displayName || email.split('@')[0],
+          user: appUser,
+          session: { user: appUser, access_token: token },
         },
-      },
-    })
-
-    return { data, error }
+        error: null,
+      }
+    } catch (err) {
+      return { data: null, error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
    * Authenticate student with email and password.
    */
-  async signIn(email: string, password: string): Promise<AuthResponse<{ user: User; session: Session }>> {
-    if (!isSupabaseConfigured()) {
+  async signIn(
+    email: string,
+    password: string,
+  ): Promise<AuthResponse<{ user: AppUser; session: AppSession }>> {
+    if (!isFirebaseConfigured()) {
       return {
         data: null,
-        error: new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'),
+        error: new Error('Firebase is not configured.'),
       }
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    return { data: data.session ? { user: data.user, session: data.session } : null, error }
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password)
+      const appUser = toAppUser(cred.user)
+      const token = await cred.user.getIdToken()
+      return {
+        data: {
+          user: appUser,
+          session: { user: appUser, access_token: token },
+        },
+        error: null,
+      }
+    } catch (err) {
+      return { data: null, error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
    * Sign out current student session.
    */
-  async signOut(): Promise<{ error: AuthError | null }> {
-    if (!isSupabaseConfigured()) {
+  async signOut(): Promise<{ error: Error | null }> {
+    if (!isFirebaseConfigured()) {
       return { error: null }
     }
-    const { error } = await supabase.auth.signOut()
-    return { error }
+    try {
+      await firebaseSignOut(auth)
+      return { error: null }
+    } catch (err) {
+      return { error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
    * Request password reset email.
    */
-  async resetPassword(email: string, redirectTo?: string): Promise<{ error: AuthError | Error | null }> {
-    if (!isSupabaseConfigured()) {
+  async resetPassword(email: string): Promise<{ error: Error | null }> {
+    if (!isFirebaseConfigured()) {
       return {
-        error: new Error('Supabase is not configured. Password reset is not available in local mode.'),
+        error: new Error('Firebase is not configured. Password reset is not available.'),
       }
     }
 
-    const baseUrl = getAuthRedirectBaseUrl()
-    let safeRedirectUrl = `${baseUrl}/auth?type=recovery`
-
-    if (redirectTo) {
-      try {
-        const parsed = new URL(redirectTo, baseUrl)
-        if (parsed.origin === baseUrl) {
-          safeRedirectUrl = parsed.toString()
-        }
-      } catch {
-        // Fall back to standard recovery endpoint
-      }
+    try {
+      await sendPasswordResetEmail(auth, email)
+      return { error: null }
+    } catch (err) {
+      return { error: mapFirebaseAuthError(err) }
     }
-
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: safeRedirectUrl,
-    })
-    return { error }
   },
 
   /**
-   * Update current user's password (used during password recovery or in account settings).
+   * Update current user's password.
    */
-  async updatePassword(password: string): Promise<AuthResponse<{ user: User | null }>> {
-    if (!isSupabaseConfigured()) {
+  async updatePassword(password: string): Promise<AuthResponse<{ user: AppUser | null }>> {
+    if (!isFirebaseConfigured() || !auth.currentUser) {
       return {
         data: null,
-        error: new Error('Supabase is not configured.'),
+        error: new Error('No authenticated user session found.'),
       }
     }
 
-    const { data, error } = await supabase.auth.updateUser({ password })
-    return { data: data.user ? { user: data.user } : null, error }
+    try {
+      await firebaseUpdatePassword(auth.currentUser, password)
+      return { data: { user: toAppUser(auth.currentUser) }, error: null }
+    } catch (err) {
+      return { data: null, error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
    * Resend signup verification confirmation email.
    */
-  async resendVerificationEmail(email: string): Promise<{ error: AuthError | Error | null }> {
-    if (!isSupabaseConfigured()) {
+  async resendVerificationEmail(_email?: string): Promise<{ error: Error | null }> {
+    if (!isFirebaseConfigured() || !auth.currentUser) {
       return {
-        error: new Error('Supabase is not configured.'),
+        error: new Error('Please sign in first to resend the verification email.'),
       }
     }
 
-    const redirectUrl = `${getAuthRedirectBaseUrl()}/auth?type=signup`
-
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email,
-      options: {
-        emailRedirectTo: redirectUrl,
-      },
-    })
-    return { error }
+    try {
+      await sendEmailVerification(auth.currentUser)
+      return { error: null }
+    } catch (err) {
+      return { error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
-   * Authenticate student with Google OAuth if configured in Supabase.
+   * Authenticate student with Google OAuth via Firebase popup.
    */
-  async signInWithGoogle(options?: { targetRoute?: string }): Promise<{ error: AuthError | Error | null }> {
-    if (!isSupabaseConfigured()) {
+  async signInWithGoogle(options?: { targetRoute?: string }): Promise<{
+    user?: AppUser
+    targetRoute?: string
+    error: Error | null
+  }> {
+    if (!isFirebaseConfigured()) {
       return {
-        error: new Error('Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'),
+        error: new Error('Firebase is not configured.'),
       }
     }
 
-    const origin = getAuthRedirectBaseUrl()
     const targetRoute = validateRedirectRoute(options?.targetRoute)
-
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('prbuilder_auth_redirect', targetRoute)
@@ -222,25 +323,20 @@ export const authService = {
       }
     }
 
-    const redirectUrl = `${origin}/auth/callback?redirect=${encodeURIComponent(targetRoute)}`
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: redirectUrl,
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'select_account',
-        },
-      },
-    })
-    return { error }
+    try {
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      const cred = await signInWithPopup(auth, provider)
+      return {
+        user: toAppUser(cred.user),
+        targetRoute,
+        error: null,
+      }
+    } catch (err) {
+      return { error: mapFirebaseAuthError(err) }
+    }
   },
 
-  /**
-   * Inspects current window URL to parse OAuth callback parameters,
-   * detecting cancelled flows, provider errors, or established authorization codes.
-   */
   parseOAuthCallback(): {
     isCallback: boolean
     hasError: boolean
@@ -252,59 +348,13 @@ export const authService = {
     }
 
     const pathname = window.location.pathname
-    const search = window.location.search
-    const hash = window.location.hash
-
-    const searchParams = new URLSearchParams(search)
-    const hashParams = new URLSearchParams(hash.replace(/^#/, ''))
-
+    const searchParams = new URLSearchParams(window.location.search)
     const isCallbackPath = pathname === '/auth/callback' || pathname.startsWith('/auth/callback')
-    const typeParam = searchParams.get('type') || hashParams.get('type')
 
-    const isRecovery =
-      typeParam === 'recovery' ||
-      searchParams.get('type') === 'recovery' ||
-      hashParams.get('type') === 'recovery' ||
-      hash.includes('type=recovery') ||
-      search.includes('type=recovery') ||
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('prbuilder_auth_mode') === 'recovery')
-
-    // If explicitly a recovery flow and not on the OAuth callback path, let recovery handler process it
-    if (isRecovery && !isCallbackPath) {
+    if (!isCallbackPath) {
       return { isCallback: false, hasError: false, errorMessage: null, targetRoute: 'dashboard' }
     }
 
-    const hasOAuthParams =
-      searchParams.has('code') ||
-      searchParams.has('error') ||
-      hashParams.has('access_token') ||
-      hashParams.has('error')
-
-    if (!isCallbackPath && !hasOAuthParams) {
-      return { isCallback: false, hasError: false, errorMessage: null, targetRoute: 'dashboard' }
-    }
-
-    // Check for provider error (e.g. user cancelled or denied consent)
-    const errorParam = searchParams.get('error') || hashParams.get('error')
-    const errorCode = searchParams.get('error_code') || hashParams.get('error_code')
-    const errorDesc =
-      searchParams.get('error_description') ||
-      hashParams.get('error_description') ||
-      searchParams.get('message') ||
-      hashParams.get('message')
-
-    let errorMessage: string | null = null
-    if (errorParam) {
-      if (errorCode === 'otp_expired' || errorDesc?.toLowerCase().includes('expired') || errorDesc?.toLowerCase().includes('invalid')) {
-        errorMessage = 'This verification or password reset link has expired or has already been used. Please request a new one.'
-      } else if (errorParam === 'access_denied') {
-        errorMessage = 'Google sign-in was cancelled or access was denied.'
-      } else {
-        errorMessage = errorDesc || `Authentication error: ${errorParam}`
-      }
-    }
-
-    // Determine target route with strict open-redirect sanitization
     let rawTarget = searchParams.get('redirect') || ''
     if (!rawTarget) {
       try {
@@ -313,20 +363,15 @@ export const authService = {
         rawTarget = 'dashboard'
       }
     }
-    const targetRoute = validateRedirectRoute(rawTarget)
 
     return {
       isCallback: true,
-      hasError: Boolean(errorMessage),
-      errorMessage,
-      targetRoute,
+      hasError: false,
+      errorMessage: null,
+      targetRoute: validateRedirectRoute(rawTarget),
     }
   },
 
-  /**
-   * Detailed URL inspector for authentication events, password recoveries,
-   * signup confirmations, and expired links.
-   */
   parseAuthUrl(): {
     isOAuthCallback: boolean
     isRecovery: boolean
@@ -351,58 +396,14 @@ export const authService = {
     }
 
     const pathname = window.location.pathname
-    const search = window.location.search
-    const hash = window.location.hash
-
-    const searchParams = new URLSearchParams(search)
-    const hashParams = new URLSearchParams(hash.replace(/^#/, ''))
-
+    const searchParams = new URLSearchParams(window.location.search)
+    const mode = searchParams.get('mode') || searchParams.get('type')
     const isCallbackPath = pathname === '/auth/callback' || pathname.startsWith('/auth/callback')
-    const typeParam = searchParams.get('type') || hashParams.get('type')
-    const errorCode = searchParams.get('error_code') || hashParams.get('error_code')
-    const errorParam = searchParams.get('error') || hashParams.get('error')
-    const errorDesc =
-      searchParams.get('error_description') ||
-      hashParams.get('error_description') ||
-      searchParams.get('message') ||
-      hashParams.get('message')
-
-    const isExpiredOtp = Boolean(
-      errorCode === 'otp_expired' ||
-      errorDesc?.toLowerCase().includes('expired') ||
-      errorDesc?.toLowerCase().includes('invalid')
-    )
-
     const isRecovery =
-      typeParam === 'recovery' ||
-      searchParams.get('type') === 'recovery' ||
-      hashParams.get('type') === 'recovery' ||
-      hash.includes('type=recovery') ||
-      search.includes('type=recovery') ||
+      mode === 'resetPassword' ||
+      mode === 'recovery' ||
       (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('prbuilder_auth_mode') === 'recovery')
-
-    if (isRecovery && typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.setItem('prbuilder_auth_mode', 'recovery')
-      } catch {
-        // ignore
-      }
-    }
-
-    const isSignupConfirmation = typeParam === 'signup' || hash.includes('type=signup') || search.includes('type=signup')
-    const isOAuthCallback =
-      isCallbackPath ||
-      searchParams.has('code') ||
-      (!isRecovery && !isSignupConfirmation && (hashParams.has('access_token') || errorParam === 'access_denied'))
-
-    let errorMessage: string | null = null
-    if (isExpiredOtp) {
-      errorMessage = 'This verification or password reset link has expired or has already been used. Please request a new one.'
-    } else if (errorParam === 'access_denied') {
-      errorMessage = 'Google sign-in was cancelled or access was denied.'
-    } else if (errorParam) {
-      errorMessage = errorDesc || `Authentication error: ${errorParam}`
-    }
+    const isSignupConfirmation = mode === 'verifyEmail' || mode === 'signup'
 
     let rawTarget = searchParams.get('redirect') || ''
     if (!rawTarget) {
@@ -412,52 +413,74 @@ export const authService = {
         rawTarget = 'dashboard'
       }
     }
-    const targetRoute = validateRedirectRoute(rawTarget)
 
     return {
-      isOAuthCallback,
+      isOAuthCallback: isCallbackPath,
       isRecovery,
       isSignupConfirmation,
-      isExpiredOtp,
-      hasError: Boolean(errorMessage),
-      errorMessage,
-      errorCode,
-      targetRoute: targetRoute || 'dashboard',
+      isExpiredOtp: false,
+      hasError: false,
+      errorMessage: null,
+      errorCode: null,
+      targetRoute: validateRedirectRoute(rawTarget),
     }
   },
 
   /**
    * Fetch current active session.
    */
-  async getSession(): Promise<{ session: Session | null; error: AuthError | null }> {
-    if (!isSupabaseConfigured()) {
+  async getSession(): Promise<{ session: AppSession | null; error: Error | null }> {
+    if (!isFirebaseConfigured()) {
       return { session: null, error: null }
     }
-    const { data, error } = await supabase.auth.getSession()
-    return { session: data.session, error }
+    try {
+      await auth.authStateReady()
+      const fbUser = auth.currentUser
+      if (!fbUser) return { session: null, error: null }
+      const token = await fbUser.getIdToken()
+      return {
+        session: { user: toAppUser(fbUser), access_token: token },
+        error: null,
+      }
+    } catch (err) {
+      return { session: null, error: mapFirebaseAuthError(err) }
+    }
   },
 
   /**
    * Fetch current user details.
    */
-  async getCurrentUser(): Promise<User | null> {
-    if (!isSupabaseConfigured()) {
+  async getCurrentUser(): Promise<AppUser | null> {
+    if (!isFirebaseConfigured()) {
       return null
     }
-    const { data } = await supabase.auth.getUser()
-    return data.user
+    await auth.authStateReady()
+    return auth.currentUser ? toAppUser(auth.currentUser) : null
   },
 
   /**
    * Subscribe to auth state transitions.
    */
-  onAuthStateChange(callback: (event: string, session: Session | null) => void) {
-    if (!isSupabaseConfigured()) {
+  onAuthStateChange(callback: (event: string, session: AppSession | null) => void) {
+    if (!isFirebaseConfigured()) {
       return { unsubscribe: () => {} }
     }
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      callback(event, session)
+
+    let previousUid: string | null = null
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (fbUser) {
+        const token = await fbUser.getIdToken().catch(() => '')
+        const appUser = toAppUser(fbUser)
+        const event = previousUid ? 'TOKEN_REFRESHED' : 'SIGNED_IN'
+        previousUid = fbUser.uid
+        callback(event, { user: appUser, access_token: token })
+      } else {
+        const event = previousUid ? 'SIGNED_OUT' : 'INITIAL_SESSION'
+        previousUid = null
+        callback(event, null)
+      }
     })
-    return subscription
+
+    return { unsubscribe }
   },
 }

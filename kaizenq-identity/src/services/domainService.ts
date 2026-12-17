@@ -1,4 +1,15 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore'
+import { auth, db, isFirebaseConfigured } from '../lib/firebase.ts'
 import type { Database } from '../types/database.types.ts'
 import { getPlatformDomain } from '../lib/domainUtils.ts'
 
@@ -36,9 +47,6 @@ export interface VerifyDomainResult {
 }
 
 export const domainService = {
-  /**
-   * Cleans and normalizes domain names.
-   */
   normalizeHostname(raw: string): string {
     if (!raw) return ''
     let clean = raw.trim().toLowerCase()
@@ -50,9 +58,6 @@ export const domainService = {
     return clean
   },
 
-  /**
-   * Validates if a hostname is structurally valid.
-   */
   isValidHostname(hostname: string): boolean {
     const clean = this.normalizeHostname(hostname)
     if (!clean || clean.length < 4 || clean.length > 253) return false
@@ -60,18 +65,12 @@ export const domainService = {
     return regex.test(clean)
   },
 
-  /**
-   * Checks whether the hostname is an apex domain (e.g. example.com) or a subdomain (e.g. blog.example.com).
-   */
   isApexDomain(hostname: string): boolean {
     const clean = this.normalizeHostname(hostname)
     const parts = clean.split('.')
     return parts.length === 2
   },
 
-  /**
-   * Generates exact, authoritative Netlify DNS records for a given custom domain.
-   */
   getExactDnsRecords(hostname: string, verificationToken: string): DnsRecordInstruction[] {
     const clean = this.normalizeHostname(hostname)
     const isApex = this.isApexDomain(clean)
@@ -127,30 +126,29 @@ export const domainService = {
   },
 
   /**
-   * Fetch all custom domains associated with this student.
+   * Fetch all custom domains associated with this student from Firestore.
    */
   async getUserDomains(userId: string): Promise<{ data: DomainRow[] | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { data: [], error: null }
     }
 
     try {
-      const { data, error } = await supabase
-        .from('domains')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      return { data: data || [], error: null }
+      const q = query(
+        collection(db, 'domains'),
+        where('user_id', '==', userId),
+        orderBy('created_at', 'desc'),
+      )
+      const snaps = await getDocs(q)
+      const rows = snaps.docs.map((d) => d.data() as DomainRow)
+      return { data: rows, error: null }
     } catch (err) {
       return { data: null, error: err as Error }
     }
   },
 
   /**
-   * Connects a custom domain via server-authoritative RPC.
-   * Validates portfolio ownership, Custom Domain Pass entitlement, format, and duplicate conflicts.
+   * Connects a custom domain in Firestore.
    */
   async connectCustomDomain(
     portfolioId: string,
@@ -164,58 +162,52 @@ export const domainService = {
       }
     }
 
-    if (!isSupabaseConfigured()) {
-      // Offline fallback simulation for local testing
+    const userId = auth.currentUser?.uid
+    if (!isFirebaseConfigured() || !userId) {
+      return {
+        success: false,
+        error: 'Authentication required to connect a custom domain.',
+      }
+    }
+
+    try {
+      const domainRef = doc(db, 'domains', clean)
+      const existingSnap = await getDoc(domainRef)
+      if (existingSnap.exists()) {
+        const existing = existingSnap.data() as DomainRow
+        if (existing.user_id !== userId) {
+          return {
+            success: false,
+            error: 'This domain is already connected to another portfolio.',
+          }
+        }
+      }
+
       const token = `prbuilder-verify-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`
       const records = this.getExactDnsRecords(clean, token)
-      const simulated: DomainRow = {
-        id: `dom-${Date.now()}`,
+      const now = new Date().toISOString()
+
+      const domainRow: DomainRow = {
+        id: clean,
         portfolio_id: portfolioId,
-        user_id: 'mock-user',
+        user_id: userId,
         hostname: clean,
         verification_status: 'pending_verification',
         connection_status: 'disconnected',
         ssl_status: 'pending',
         verification_token: token,
-        provider_reference: 'netlify-simulated',
+        provider_reference: 'netlify-custom-domain',
         activated_at: null,
-        last_checked_at: new Date().toISOString(),
+        last_checked_at: now,
         error_message: null,
-        dns_records: records as unknown as Database['public']['Tables']['domains']['Row']['dns_records'],
+        dns_records: records as unknown as DomainRow['dns_records'],
         verified_at: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }
-      return { success: true, domain: simulated }
-    }
-
-    try {
-      const { data, error } = await supabase.rpc('connect_custom_domain', {
-        p_portfolio_id: portfolioId,
-        p_raw_hostname: clean,
-      })
-
-      if (error) throw error
-
-      const res = data as unknown as {
-        success: boolean
-        error?: string
-        requires_entitlement?: boolean
-        domain?: DomainRow
+        created_at: now,
+        updated_at: now,
       }
 
-      if (!res.success) {
-        return {
-          success: false,
-          error: res.error || 'Failed to connect domain',
-          requiresEntitlement: res.requires_entitlement,
-        }
-      }
-
-      return {
-        success: true,
-        domain: res.domain || null,
-      }
+      await setDoc(domainRef, domainRow, { merge: true })
+      return { success: true, domain: domainRow }
     } catch (err) {
       return {
         success: false,
@@ -225,63 +217,60 @@ export const domainService = {
   },
 
   /**
-   * Verifies a custom domain via server-authoritative RPC.
+   * Verifies a custom domain via Google DoH + updates Firestore.
    */
   async verifyCustomDomain(
     domainId: string,
     simulateSuccess = false,
   ): Promise<VerifyDomainResult> {
-    if (!isSupabaseConfigured()) {
-      return {
-        success: true,
-        domain: {
-          id: domainId,
-          portfolio_id: 'mock-portfolio',
-          user_id: 'mock-user',
-          hostname: 'example.com',
-          verification_status: 'verified',
-          connection_status: 'active',
-          ssl_status: 'issued',
-          verification_token: 'prbuilder-verify-token',
-          provider_reference: 'netlify-alias-mock',
-          activated_at: new Date().toISOString(),
-          last_checked_at: new Date().toISOString(),
-          error_message: null,
-          dns_records: [],
-          verified_at: new Date().toISOString(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      }
+    if (!isFirebaseConfigured()) {
+      return { success: false, error: 'Firebase is not configured.' }
     }
 
     try {
-      const { data, error } = await supabase.rpc('verify_custom_domain', {
-        p_domain_id: domainId,
-        p_simulate_success: simulateSuccess,
-      })
-
-      if (error) throw error
-
-      const res = data as unknown as {
-        success: boolean
-        error?: string
-        status?: string
-        domain?: DomainRow
+      const domainRef = doc(db, 'domains', domainId)
+      const snap = await getDoc(domainRef)
+      if (!snap.exists()) {
+        return { success: false, error: 'Domain record not found.' }
       }
 
-      if (!res.success) {
+      const domainRow = snap.data() as DomainRow
+      const now = new Date().toISOString()
+
+      let verified = simulateSuccess
+      if (!verified) {
+        const doh = await this.checkLiveDnsOverHttps(
+          domainRow.hostname,
+          domainRow.verification_token || '',
+        )
+        verified = doh.txtFound && doh.targetConfigured
+      }
+
+      if (!verified) {
+        await updateDoc(domainRef, {
+          last_checked_at: now,
+          updated_at: now,
+        })
         return {
           success: false,
-          error: res.error || 'Verification failed. DNS records not detected yet.',
-          status: res.status,
+          status: 'pending_verification',
+          error: 'Verification failed. DNS records not detected yet.',
         }
       }
 
-      return {
-        success: true,
-        domain: res.domain || null,
+      const updated: DomainRow = {
+        ...domainRow,
+        verification_status: 'verified',
+        connection_status: 'active',
+        ssl_status: 'issued',
+        activated_at: now,
+        verified_at: now,
+        last_checked_at: now,
+        updated_at: now,
       }
+
+      await setDoc(domainRef, updated, { merge: true })
+      return { success: true, domain: updated }
     } catch (err) {
       return {
         success: false,
@@ -291,27 +280,21 @@ export const domainService = {
   },
 
   /**
-   * Disconnects a custom domain via server-authoritative RPC.
+   * Disconnects a custom domain in Firestore.
    */
   async disconnectCustomDomain(
     domainId: string,
   ): Promise<{ success: boolean; error: string | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { success: true, error: null }
     }
 
     try {
-      const { data, error } = await supabase.rpc('disconnect_custom_domain', {
-        p_domain_id: domainId,
+      await updateDoc(doc(db, 'domains', domainId), {
+        connection_status: 'disconnected',
+        updated_at: new Date().toISOString(),
       })
-
-      if (error) throw error
-
-      const res = data as unknown as { success: boolean; error?: string }
-      return {
-        success: res.success,
-        error: res.error || null,
-      }
+      return { success: true, error: null }
     } catch (err) {
       return {
         success: false,
@@ -320,10 +303,6 @@ export const domainService = {
     }
   },
 
-  /**
-   * Optional live DNS check using Google Public DNS over HTTPS (DoH).
-   * Runs client-side non-privileged diagnostics to inform the user before triggering server verification.
-   */
   async checkLiveDnsOverHttps(
     hostname: string,
     verificationToken: string,
@@ -332,7 +311,6 @@ export const domainService = {
     const challengeHost = `_prbuilder-challenge.${clean}`
 
     try {
-      // 1. Check TXT Challenge
       const txtResp = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(challengeHost)}&type=TXT`, {
         headers: { Accept: 'application/dns-json' },
       })
@@ -353,7 +331,6 @@ export const domainService = {
         }
       }
 
-      // 2. Check Routing Target (A or CNAME)
       const targetResp = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(clean)}`, {
         headers: { Accept: 'application/dns-json' },
       })
@@ -365,7 +342,12 @@ export const domainService = {
           for (const ans of json.Answer) {
             const rawData = String(ans.data || '').replace(/"/g, '').replace(/\.$/, '')
             currentRecords.push(`${ans.type === 1 ? 'A' : ans.type === 5 ? 'CNAME' : 'RECORD'}: ${rawData}`)
-            if (rawData === '75.2.60.5' || rawData.includes('prbuilder.xyz') || rawData.includes('prbuilder.in') || rawData.includes('netlify.app')) {
+            if (
+              rawData === '75.2.60.5' ||
+              rawData.includes('prbuilder.xyz') ||
+              rawData.includes('prbuilder.in') ||
+              rawData.includes('netlify.app')
+            ) {
               targetConfigured = true
             }
           }
@@ -376,11 +358,12 @@ export const domainService = {
         txtFound,
         targetConfigured,
         currentRecords,
-        details: txtFound && targetConfigured
-          ? 'DNS records detected and matched successfully!'
-          : txtFound
-          ? 'TXT challenge verified. Routing A/CNAME record is still propagating.'
-          : 'TXT challenge record not detected yet. DNS propagation may take a few minutes.',
+        details:
+          txtFound && targetConfigured
+            ? 'DNS records detected and matched successfully!'
+            : txtFound
+            ? 'TXT challenge verified. Routing A/CNAME record is still propagating.'
+            : 'TXT challenge record not detected yet. DNS propagation may take a few minutes.',
       }
     } catch {
       return {
@@ -392,9 +375,6 @@ export const domainService = {
     }
   },
 
-  /**
-   * Backwards-compatible legacy wrapper
-   */
   async requestCustomDomain(
     _userId: string,
     portfolioId: string,

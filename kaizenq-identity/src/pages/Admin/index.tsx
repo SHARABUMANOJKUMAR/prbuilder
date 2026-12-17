@@ -23,7 +23,8 @@ import {
 } from 'lucide-react'
 import { PRLogo } from '../../components/brand/PRLogo.tsx'
 import { useAuth } from '../../app/providers/AuthContext.tsx'
-import { supabase, isSupabaseConfigured } from '../../lib/supabase.ts'
+import { collection, onSnapshot } from 'firebase/firestore'
+import { db, isFirebaseConfigured } from '../../lib/firebase.ts'
 import { adminService, type AdminOverviewStats } from '../../services/adminService.ts'
 import type { AdminTab, AdminConfirmationModalState } from './types.ts'
 
@@ -124,17 +125,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
       window.addEventListener('pr-builder:revenue-updated', handleRevenueEvent)
     }
 
-    let channel: ReturnType<typeof supabase.channel> | null = null
-    if (isSupabaseConfigured()) {
-      // Subscribe to realtime database mutations across core tables including payment_orders
-      channel = supabase
-        .channel('pr-admin-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, triggerDebouncedRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'resumes' }, triggerDebouncedRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolios' }, triggerDebouncedRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'analytics_events' }, triggerDebouncedRefresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'payment_orders' }, triggerDebouncedRefresh)
-        .subscribe()
+    const unsubscribes: Array<() => void> = []
+    if (isFirebaseConfigured()) {
+      const collectionsToWatch = ['profiles', 'resumes', 'portfolios', 'analytics_events', 'payment_orders']
+      for (const colName of collectionsToWatch) {
+        unsubscribes.push(onSnapshot(collection(db, colName), triggerDebouncedRefresh))
+      }
     }
 
     return () => {
@@ -142,9 +138,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
       if (typeof window !== 'undefined') {
         window.removeEventListener('pr-builder:revenue-updated', handleRevenueEvent)
       }
-      if (channel) {
-        supabase.removeChannel(channel)
-      }
+      unsubscribes.forEach((unsub) => unsub())
     }
   }, [loadStats])
 

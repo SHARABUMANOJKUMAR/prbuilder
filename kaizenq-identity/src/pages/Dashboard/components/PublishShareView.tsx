@@ -21,7 +21,7 @@ import { loadPortfolioDraft } from '../../Portfolio/storage.ts'
 import { calculatePortfolioCompleteness, validatePortfolio } from '../../Portfolio/validation.ts'
 import { useAuth } from '../../../app/providers/AuthContext.tsx'
 import { portfolioService, type PortfolioRow } from '../../../services/portfolioService.ts'
-import { getBaseAppUrl } from '../../../lib/supabase.ts'
+import { getBaseAppUrl } from '../../../lib/firebase.ts'
 import {
   buildSubdomainUrl,
   getPlatformDomain,
@@ -117,7 +117,7 @@ export const PublishShareView: React.FC<PublishShareViewProps> = ({
     setPublishSuccess(null)
 
     if (!user?.id || !isConfigured) {
-      setPublishError('Please sign in with a Supabase account to publish your portfolio online.')
+      setPublishError('Please sign in with a Firebase account to publish your portfolio online.')
       return
     }
 
@@ -233,7 +233,7 @@ export const PublishShareView: React.FC<PublishShareViewProps> = ({
             )}
 
             <span className="text-[11px] font-mono text-[#64748B] px-2 py-0.5 rounded bg-[#F1F5F9] border border-[#E2E8F0]">
-              {user && isConfigured ? 'CONNECTED TO SUPABASE' : 'CLIENT-SIDE WORKSPACE'}
+              {user && isConfigured ? 'CONNECTED TO FIREBASE' : 'CLIENT-SIDE WORKSPACE'}
             </span>
           </div>
 

@@ -1,5 +1,3 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
-
 export type GeminiAction =
   | 'improve_summary'
   | 'enhance_bullet'
@@ -66,61 +64,17 @@ export const geminiService = {
           skills: apiData.skills,
         }
       }
-      if (!apiRes.ok && apiData.error && !isSupabaseConfigured()) {
-        return {
-          success: false,
-          error: apiData.error,
-        }
-      }
-    } catch {
-      // Fall through to Supabase Edge Function
-    }
-
-    if (!isSupabaseConfigured()) {
       return {
         success: false,
-        error: 'Supabase backend is not configured.',
-        notice: 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable Gemini AI services.',
-      }
-    }
-
-    try {
-      const { data, error } = await supabase.functions.invoke('gemini-assistant', {
-        body: {
-          action,
-          text: trimmed,
-          context,
-        },
-      })
-
-      if (error) {
-        // Fallback friendly message if backend edge function is not deployed or returns error
-        return {
-          success: false,
-          error: error.message || 'Gemini service returned an error.',
-          notice: 'Make sure GEMINI_API_KEY is configured in your Supabase backend secrets.',
-        }
-      }
-
-      if (!data) {
-        return {
-          success: false,
-          error: 'No response received from Gemini AI assistant.',
-        }
-      }
-
-      return {
-        success: true,
-        result: data.result,
-        skills: data.skills,
-        notice: data.notice,
+        error: apiData.error || 'Gemini AI service returned an error.',
+        notice: 'Make sure GEMINI_API_KEY is configured in your server environment.',
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown network error'
       return {
         success: false,
         error: message,
-        notice: 'Unable to reach backend AI assistant. Your existing content remains untouched.',
+        notice: 'Unable to reach /api/gemini. Your existing content remains untouched.',
       }
     }
   },

@@ -19,7 +19,7 @@ import {
 import { PRLogo } from '../../components/brand/PRLogo.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { authService } from '../../services/authService.ts'
-import { isSupabaseConfigured } from '../../lib/supabase.ts'
+import { isFirebaseConfigured } from '../../lib/firebase.ts'
 import { ThreeDPreviewFrames } from './components/ThreeDPreviewFrames.tsx'
 import { AuthCallbackView } from './components/AuthCallbackView.tsx'
 import { useApp } from '../../app/providers/AppContext.ts'
@@ -65,7 +65,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
   const [isVerificationPending, setIsVerificationPending] = useState(false)
   const [isExpiredLink, setIsExpiredLink] = useState(false)
 
-  const isConfigured = isSupabaseConfigured()
+  const isConfigured = isFirebaseConfigured()
 
   // Detect recovery mode or expired links from URL hash/params or persistent session flag
   useEffect(() => {
@@ -127,12 +127,17 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
     setGoogleLoading(true)
     try {
       const target = targetRouteAfterAuth || 'dashboard'
-      const { error } = await authService.signInWithGoogle({ targetRoute: target })
+      const { user: signedInUser, error } = await authService.signInWithGoogle({ targetRoute: target })
       if (error) throw error
+      if (signedInUser) {
+        onSuccess?.()
+        onClose?.()
+      }
     } catch (err: unknown) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Google sign-in is not configured on this Supabase project.',
+        err instanceof Error ? err.message : 'Google sign-in is not configured on this Firebase project.',
       )
+    } finally {
       setGoogleLoading(false)
     }
   }
@@ -444,7 +449,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
             </div>
           )}
 
-          {/* Sandbox notice when Supabase is offline */}
+          {/* Sandbox notice when Firebase is offline */}
           {!isConfigured && (
             <div className="mb-4 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-slate-600 dark:text-slate-300 space-y-2">
               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold">

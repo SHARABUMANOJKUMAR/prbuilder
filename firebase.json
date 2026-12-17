@@ -1,0 +1,7 @@
+{
+  "firestore": {
+    "database": "pr-builders-db",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }
+}
