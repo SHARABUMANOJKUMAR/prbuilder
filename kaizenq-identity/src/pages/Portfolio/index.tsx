@@ -484,8 +484,8 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
                   {user && isConfigured ? 'Cloud Sync Active:' : 'Local Storage Mode:'}
                 </span>{' '}
                 {user && isConfigured
-                  ? `Your draft is continuously saved to your private Supabase cloud account and backed up in this browser.`
-                  : `Your portfolio is saved in your browser's local storage. Sign in with Supabase to sync your drafts across devices and publish online.`}
+                  ? `Your draft is continuously saved to your private Firebase cloud account and backed up in this browser.`
+                  : `Your portfolio is saved in your browser's local storage. Sign in with Firebase to sync your drafts across devices and publish online.`}
               </div>
             </div>
 

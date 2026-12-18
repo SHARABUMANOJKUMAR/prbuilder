@@ -252,7 +252,7 @@ export const PublishShareView: React.FC<PublishShareViewProps> = ({
             <div className="flex items-start gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#64748B]">
               <Info className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
               <p className="leading-relaxed">
-                <strong className="text-[#111827]">Local Sandbox Notice:</strong> To publish your portfolio with a live public URL and scannable QR code, configure your Supabase environment variables (<code className="text-[#2563EB]">VITE_SUPABASE_URL</code>). Local preview remains 100% active.
+                <strong className="text-[#111827]">Local Sandbox Notice:</strong> To publish your portfolio with a live public URL and scannable QR code, configure your Firebase environment variables (<code className="text-[#2563EB]">VITE_FIREBASE_PROJECT_ID</code>). Local preview remains 100% active.
               </p>
             </div>
           )}

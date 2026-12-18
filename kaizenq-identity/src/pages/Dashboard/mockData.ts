@@ -127,7 +127,7 @@ export const DEMO_NOTIFICATIONS: DemoNotification[] = [
   {
     id: 'notif_2',
     title: 'Cloud Persistence Active',
-    message: 'Your documents and drafts are safely synced to Supabase.',
+    message: 'Your documents and drafts are safely synced to Cloud Firestore.',
     timestamp: '1d ago',
     read: false,
     type: 'info',

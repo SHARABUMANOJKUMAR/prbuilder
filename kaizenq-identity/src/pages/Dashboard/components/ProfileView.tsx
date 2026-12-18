@@ -314,7 +314,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ student, onOpenFullBui
                 <span className="text-[11px] text-[#64748B] block">Authentication Provider</span>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#111827]">
-                    {user ? 'Supabase Auth' : 'Local Sandbox'}
+                    {user ? 'Firebase Auth' : 'Local Sandbox'}
                   </span>
                   <Badge variant={user ? 'cyan' : 'default'} size="sm">
                     {user ? 'Active' : 'Offline'}

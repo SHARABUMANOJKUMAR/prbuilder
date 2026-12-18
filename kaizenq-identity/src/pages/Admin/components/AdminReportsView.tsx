@@ -265,7 +265,7 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({ stats }) => 
         <div className="space-y-1">
           <span className="font-semibold block">Data Governance &amp; Security Guarantee</span>
           <p className="text-blue-800 text-[11px] leading-relaxed">
-            All data exports are generated client-side from authenticated Supabase RPC queries strictly constrained by PostgreSQL Row Level Security. Passwords, auth tokens, session cookies, and Supabase service-role keys are never included in exported files.
+            All data exports are generated client-side from authenticated Cloud Firestore queries strictly constrained by Firestore Security Rules. Passwords, auth tokens, session cookies, and private credentials are never included in exported files.
           </p>
         </div>
       </div>

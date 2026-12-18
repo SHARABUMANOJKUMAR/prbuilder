@@ -122,7 +122,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onOpenBuilder }) => {
     'React 19',
     'TypeScript',
     'Node.js',
-    'Supabase',
+    'Firebase',
     'PostgreSQL',
   ])
   const [highlightAts, setHighlightAts] = useState<boolean>(true)
@@ -609,7 +609,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onOpenBuilder }) => {
 
                           <div className="p-3 rounded-lg bg-[#0B0F19] border border-[#334155]/60 text-xs text-[#E2E8F0] leading-relaxed font-mono">
                             <span className="text-[#3B82F6]">▸ </span>
-                            Architected distributed streaming pipelines using Node.js & Supabase, reducing end-to-end recruiter ingestion latency by{' '}
+                            Architected distributed streaming pipelines using Node.js &amp; Cloud Firestore, reducing end-to-end recruiter ingestion latency by{' '}
                             <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
                               34%
                             </span>{' '}

@@ -1,6 +1,6 @@
 /**
  * Database Type Definitions
- * KaizenQ Identity — Supabase PostgreSQL Schema (Compatible with Supabase JS v2)
+ * KaizenQ Identity — Cloud Firestore Schema Contracts
  */
 
 import type { PortfolioData, PortfolioThemeId } from '../pages/Portfolio/types.ts'

@@ -264,7 +264,7 @@ export const ThreeDPreviewFrames: React.FC = () => {
                           TypeScript
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[9.5px] font-semibold text-emerald-300">
-                          Supabase
+                          Firebase
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-[9.5px] font-semibold text-cyan-300">
                           TailwindCSS

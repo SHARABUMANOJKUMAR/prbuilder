@@ -665,7 +665,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated registered users directory from Supabase
+   * Fetch paginated registered users directory from Cloud Firestore
    */
   async getUsers(params: {
     search?: string
@@ -736,7 +736,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated resumes directory from Supabase
+   * Fetch paginated resumes directory from Cloud Firestore
    */
   async getResumes(params: {
     search?: string
@@ -804,7 +804,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated portfolios directory from Supabase
+   * Fetch paginated portfolios directory from Cloud Firestore
    */
   async getPortfolios(params: {
     search?: string

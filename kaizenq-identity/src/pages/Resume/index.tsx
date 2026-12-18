@@ -520,7 +520,7 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
                   {user && isConfigured ? 'Private Cloud Sync:' : 'Client-Side Draft Storage:'}
                 </span>{' '}
                 {user && isConfigured
-                  ? 'Your resume is securely stored in your private Supabase database and never exposed publicly.'
+                  ? 'Your resume is securely stored in your private Cloud Firestore database and never exposed publicly.'
                   : 'Your resume draft is saved locally in this browser. Sign in to enable secure cloud backups.'}
               </div>
             </div>

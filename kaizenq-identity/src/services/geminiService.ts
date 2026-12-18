@@ -26,7 +26,7 @@ export interface GeminiResponse {
 
 /**
  * Trusted Gemini Career Writing Assistant Service.
- * Calls backend Supabase Edge Function to avoid leaking API keys into client bundles.
+ * Calls backend /api/gemini endpoint to avoid leaking API keys into client bundles.
  * Provides transparent error reporting and fallback suggestions without fabrication.
  */
 export const geminiService = {

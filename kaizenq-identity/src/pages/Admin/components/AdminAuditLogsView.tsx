@@ -400,9 +400,9 @@ export const AdminAuditLogsView: React.FC<AdminAuditLogsViewProps> = ({ globalSe
             <div className="flex items-start gap-2.5">
               <Database className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-sm">Supabase Database Setup Required for Cloud Audit Logs</p>
+                <p className="font-semibold text-sm">Cloud Firestore Setup Required for Cloud Audit Logs</p>
                 <p className="mt-0.5 text-amber-800 dark:text-amber-300">
-                  The <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded text-[11px] font-semibold">public.admin_audit_logs</code> table is not present in your Supabase database schema cache. Local audit tracking is active.
+                  The <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded text-[11px] font-semibold">admin_audit_logs</code> collection is not yet initialized in Cloud Firestore. Local audit tracking is active.
                 </p>
               </div>
             </div>
@@ -443,7 +443,7 @@ export const AdminAuditLogsView: React.FC<AdminAuditLogsViewProps> = ({ globalSe
           )}
 
           <div className="text-[11px] text-amber-700 dark:text-amber-400 pl-7">
-            To enable permanent cloud-synced audit logs, copy the migration SQL and execute it in your <strong>Supabase Dashboard → SQL Editor</strong>.
+            To enable permanent cloud-synced audit logs, ensure <code className="font-mono">firestore.rules</code> is deployed in your <strong>Firebase Console → Firestore Database</strong>.
           </div>
         </div>
       )}

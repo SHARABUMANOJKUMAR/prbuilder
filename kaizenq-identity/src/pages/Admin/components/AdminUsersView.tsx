@@ -164,7 +164,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
             User Directory &amp; Access Management
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Real registered members from Supabase authentication and profile records.
+            Real registered members from Firebase Authentication and Cloud Firestore profile records.
           </p>
         </div>
 

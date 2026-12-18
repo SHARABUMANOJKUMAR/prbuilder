@@ -162,7 +162,7 @@ export const Builder: React.FC<BuilderProps> = ({ onBack }) => {
                 <h3 className="text-sm font-bold text-[#111827]">Account Status</h3>
               </div>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Identity profile synced with Supabase storage and Row-Level Security.
+                Identity profile synced with Firebase Storage and Firestore Security Rules.
               </p>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-mono text-[#64748B]">
                 Account: <span className="text-[#2563EB] font-medium">{user?.email || 'Guest User'}</span>

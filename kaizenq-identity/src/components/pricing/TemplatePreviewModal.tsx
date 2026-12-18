@@ -89,7 +89,7 @@ export const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({
                 <div className="flex gap-1 flex-wrap">
                   <span className="bg-[#F8FAFC] px-1 py-0.5 rounded border border-[#E2E8F0]">React 19</span>
                   <span className="bg-[#F8FAFC] px-1 py-0.5 rounded border border-[#E2E8F0]">Node.js</span>
-                  <span className="bg-[#F8FAFC] px-1 py-0.5 rounded border border-[#E2E8F0]">Supabase</span>
+                  <span className="bg-[#F8FAFC] px-1 py-0.5 rounded border border-[#E2E8F0]">Firebase</span>
                 </div>
               </div>
             </div>
@@ -140,7 +140,7 @@ export const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({
                   <div className="flex gap-1 mt-1 text-[7.5px]">
                     <span className="bg-[#EFF6FF] text-[#2563EB] px-1.5 py-0.5 rounded font-medium">Architecture</span>
                     <span className="bg-[#EFF6FF] text-[#2563EB] px-1.5 py-0.5 rounded font-medium">React & Next.js</span>
-                    <span className="bg-[#EFF6FF] text-[#2563EB] px-1.5 py-0.5 rounded font-medium">Supabase RLS</span>
+                    <span className="bg-[#EFF6FF] text-[#2563EB] px-1.5 py-0.5 rounded font-medium">Firestore Rules</span>
                   </div>
                 </div>
                 <div className="text-[7.5px] text-[#475569] leading-relaxed">

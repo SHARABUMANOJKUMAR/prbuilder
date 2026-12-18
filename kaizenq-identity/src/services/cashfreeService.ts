@@ -282,7 +282,7 @@ export const cashfreeService = {
   /**
    * Creates an authoritative Cashfree order session.
    * Priority 1: Vercel serverless /api/cashfree-order
-   * Priority 2: Supabase Edge Function 'cashfree-order'
+   * Priority 2: Local Sandbox / Firestore Order Session
    * Priority 3: Fallback database order
    */
   async createOrder(

@@ -83,7 +83,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialTab = '
     }>
   >([])
 
-  // Load real telemetry from Supabase
+  // Load real telemetry from Cloud Firestore
   const loadDashboardData = useCallback(async (userId: string) => {
     try {
       const [portfolioRes, resumeRes, activityRes, domainRes] = await Promise.all([
@@ -406,7 +406,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, initialTab = '
       list.push({
         id: 'notif_cloud',
         title: 'Cloud Persistence Active',
-        message: 'Your documents and drafts are safely synced to Supabase with Row Level Security.',
+        message: 'Your documents and drafts are safely synced to Cloud Firestore with Security Rules.',
         timestamp: 'Just now',
         read: true,
         type: 'info',

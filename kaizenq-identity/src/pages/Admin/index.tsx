@@ -361,7 +361,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
                       <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-medium text-slate-800 block">Database Aggregation Live</span>
-                        <span className="text-slate-400">Zero mock statistics; all counters verified against Supabase.</span>
+                        <span className="text-slate-400">Zero mock statistics; all counters verified against Cloud Firestore.</span>
                       </div>
                     </div>
                   </div>

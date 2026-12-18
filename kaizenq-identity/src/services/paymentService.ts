@@ -1525,7 +1525,7 @@ export const paymentService = {
       )
     }
 
-    // 4. Update Supabase backend if configured
+    // 4. Update Cloud Firestore backend if configured
     if (!isFirebaseConfigured()) {
       return { success: true, error: null }
     }
