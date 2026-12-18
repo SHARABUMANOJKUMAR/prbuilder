@@ -8,6 +8,8 @@ import {
   updateProfile as firebaseUpdateProfile,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   onAuthStateChanged,
   type User as FirebaseUser,
 } from 'firebase/auth'
@@ -106,6 +108,8 @@ function mapFirebaseAuthError(err: unknown): Error {
       return new Error('Too many attempts. Please wait a moment and try again.')
     case 'auth/popup-closed-by-user':
       return new Error('Google sign-in was cancelled.')
+    case 'auth/popup-blocked':
+      return new Error('Browser blocked the Google sign-in popup. Please allow popups or try again.')
     case 'auth/unauthorized-domain':
       return new Error('This domain is not authorized for Google Sign-In in Firebase Console.')
     default:
@@ -333,6 +337,17 @@ export const authService = {
         error: null,
       }
     } catch (err) {
+      const code = (err as { code?: string })?.code || ''
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          const provider = new GoogleAuthProvider()
+          provider.setCustomParameters({ prompt: 'select_account' })
+          await signInWithRedirect(auth, provider)
+          return { targetRoute, error: null }
+        } catch (redirectErr) {
+          return { error: mapFirebaseAuthError(redirectErr) }
+        }
+      }
       return { error: mapFirebaseAuthError(err) }
     }
   },
@@ -434,6 +449,7 @@ export const authService = {
       return { session: null, error: null }
     }
     try {
+      await getRedirectResult(auth).catch(() => null)
       await auth.authStateReady()
       const fbUser = auth.currentUser
       if (!fbUser) return { session: null, error: null }
