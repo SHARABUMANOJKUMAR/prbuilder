@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="100%" height="320" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B19" />
+      <stop offset="50%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#8B5CF6" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.96" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#38BDF8" stroke-opacity="0.07" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Base Background -->
+  <rect width="1200" height="320" rx="20" fill="url(#bgGrad)" />
+  <rect width="1200" height="320" rx="20" fill="url(#grid)" />
+
+  <!-- Ambient Glow Orbs -->
+  <circle cx="220" cy="70" r="140" fill="#2563EB" fill-opacity="0.18">
+    <animate attributeName="r" values="135;155;135" dur="6s" repeatCount="indefinite" />
+  </circle>
+  <circle cx="1000" cy="240" r="160" fill="#06B6D4" fill-opacity="0.15">
+    <animate attributeName="r" values="150;170;150" dur="7s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Left 3D Floating Card: ATS Resume -->
+  <g transform="translate(56, 72)">
+    <animateTransform attributeName="transform" type="translate" values="56,72; 56,62; 56,72" dur="4.5s" repeatCount="indefinite" />
+    <rect width="210" height="170" rx="14" fill="url(#cardGrad)" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5" />
+    <rect x="16" y="18" width="84" height="18" rx="9" fill="#0EA5E9" fill-opacity="0.2" />
+    <text x="26" y="31" fill="#38BDF8" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700">ATS VERIFIED</text>
+    <rect x="16" y="50" width="130" height="10" rx="5" fill="#E2E8F0" fill-opacity="0.85" />
+    <rect x="16" y="68" width="95" height="7" rx="3.5" fill="#94A3B8" fill-opacity="0.6" />
+    <rect x="16" y="92" width="178" height="8" rx="4" fill="#334155" />
+    <rect x="16" y="92" width="150" height="8" rx="4" fill="url(#glowGrad)" />
+    <text x="16" y="122" fill="#94A3B8" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="600">4 ATS Templates • A4 PDF</text>
+    <rect x="16" y="136" width="112" height="20" rx="6" fill="#2563EB" fill-opacity="0.35" />
+    <text x="26" y="150" fill="#BFDBFE" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700">Zero Watermarks</text>
+  </g>
+
+  <!-- Right 3D Floating Card: Live Portfolio & Domain -->
+  <g transform="translate(934, 72)">
+    <animateTransform attributeName="transform" type="translate" values="934,72; 934,82; 934,72" dur="5s" repeatCount="indefinite" />
+    <rect width="210" height="170" rx="14" fill="url(#cardGrad)" stroke="#8B5CF6" stroke-opacity="0.4" stroke-width="1.5" />
+    <circle cx="24" cy="24" r="5" fill="#10B981" />
+    <text x="36" y="28" fill="#6EE7B7" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700">LIVE CUSTOM DOMAIN</text>
+    <rect x="16" y="46" width="178" height="28" rx="8" fill="#0F172A" stroke="#334155" />
+    <text x="26" y="64" fill="#38BDF8" font-family="Consolas, monospace" font-size="11" font-weight="600">prbuilder.xyz/p/you</text>
+    <rect x="16" y="88" width="84" height="24" rx="6" fill="#3B82F6" fill-opacity="0.25" />
+    <text x="26" y="104" fill="#93C5FD" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700">5 Themes</text>
+    <rect x="108" y="88" width="86" height="24" rx="6" fill="#8B5CF6" fill-opacity="0.25" />
+    <text x="118" y="104" fill="#DDD6FE" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="10" font-weight="700">ZIP Export</text>
+    <text x="16" y="144" fill="#94A3B8" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="600">Firebase + Gemini AI + UPI</text>
+  </g>
+
+  <!-- Center Brand Title -->
+  <g text-anchor="middle">
+    <rect x="475" y="48" width="250" height="28" rx="14" fill="#2563EB" fill-opacity="0.22" stroke="#38BDF8" stroke-opacity="0.45" />
+    <text x="600" y="66" fill="#7DD3FC" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">SHAIVIKA GROUPS</text>
+
+    <text x="600" y="142" fill="#FFFFFF" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="60" font-weight="800" letter-spacing="2">PR BUILDER</text>
+
+    <rect x="430" y="162" width="340" height="4" rx="2" fill="url(#glowGrad)" />
+
+    <text x="600" y="196" fill="#E2E8F0" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="17" font-weight="500">
+      ATS Resume Studio • 3D Developer Portfolios • Custom Domains
+    </text>
+
+    <text x="600" y="230" fill="#94A3B8" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="13" font-weight="500">
+      Powered by Shaivikait Technologies  •  www.prbuilder.xyz
+    </text>
+
+    <rect x="495" y="254" width="210" height="32" rx="16" fill="url(#glowGrad)" />
+    <text x="600" y="275" fill="#FFFFFF" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="0.8">ALL-IN-ONE CAREER IDENTITY</text>
+  </g>
+</svg>

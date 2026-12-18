@@ -1,24 +1,35 @@
 <div align="center">
 
-<!-- Animated 3D Wave Hero Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:2563eb,100:06b6d4&height=230&section=header&text=PR%20BUILDER&fontSize=58&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=A%20Career%20Identity%20%26%20Portfolio%20Platform%20by%20Shaivika%20Groups&descAlignY=60&descSize=16" width="100%" alt="PR Builder Animated Hero Banner" />
+<!-- Local Animated 3D-Style Hero Banner (100% reliable on GitHub) -->
+<a href="https://www.prbuilder.xyz">
+  <img src="docs/assets/readme-hero.svg" width="100%" alt="PR Builder — A Career Identity & Portfolio Platform by Shaivika Groups" />
+</a>
 
-<br />
+<br /><br />
 
 <a href="https://www.prbuilder.xyz">
-  <img src="https://res.cloudinary.com/dwv8kc9vb/image/upload/PR_Builder_Transparent_Logo_pnq6j8.png" alt="PR Builder Logo" width="110" />
+  <img src="https://res.cloudinary.com/dwv8kc9vb/image/upload/PR_Builder_Transparent_Logo_pnq6j8.png" alt="PR Builder Logo" width="96" />
 </a>
 
 <br />
 
 <!-- Animated Typing Tagline -->
 <a href="https://www.prbuilder.xyz">
-  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=21&duration=3200&pause=900&color=2563EB&center=true&vCenter=true&multiline=false&width=820&lines=Build+an+ATS-Optimized+Resume+in+Minutes.;Launch+an+Interactive+3D+Developer+Portfolio.;Connect+Your+Personal+Custom+Domain+with+SSL.;Powered+by+Shaivika+Groups+%E2%80%A2+Zero+Subscriptions." alt="PR Builder Animated Tagline" />
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=20&duration=3200&pause=900&color=2563EB&center=true&vCenter=true&multiline=false&width=820&lines=Build+an+ATS-Optimized+Resume+in+Minutes.;Launch+an+Interactive+3D+Developer+Portfolio.;Connect+Your+Personal+Custom+Domain+with+SSL.;Powered+by+Shaivika+Groups+%E2%80%A2+Zero+Subscriptions." alt="PR Builder Animated Tagline" />
 </a>
 
 <br />
 
-<!-- Colorful Tech & Platform Badges -->
+<!-- Colorful Action Pill Buttons (Replaces plain text links) -->
+<p>
+  <a href="https://www.prbuilder.xyz"><img src="https://img.shields.io/badge/🌐_LIVE_PLATFORM-www.prbuilder.xyz-2563EB?style=for-the-badge" alt="Live Platform" /></a>
+  <a href="https://www.prbuilder.xyz/ats-resume-builder"><img src="https://img.shields.io/badge/📄_ATS_RESUME-Studio-0EA5E9?style=for-the-badge" alt="ATS Resume Studio" /></a>
+  <a href="https://www.prbuilder.xyz/developer-portfolio"><img src="https://img.shields.io/badge/🎨_PORTFOLIO-3D_Studio-7C3AED?style=for-the-badge" alt="Portfolio Studio" /></a>
+  <a href="https://www.prbuilder.xyz/custom-domain"><img src="https://img.shields.io/badge/🔗_CUSTOM_DOMAIN-Hosting-10B981?style=for-the-badge" alt="Custom Domains" /></a>
+  <a href="https://www.prbuilder.xyz/blog"><img src="https://img.shields.io/badge/📚_CAREER_BLOG-Guides-F59E0B?style=for-the-badge" alt="Career Blog" /></a>
+</p>
+
+<!-- Tech Stack Badges -->
 <p>
   <img src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -30,13 +41,11 @@
   <img src="https://img.shields.io/badge/Vercel-Edge_CDN-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
 </p>
 
-<!-- Quick Action Links -->
+<!-- Parent Brand Badge -->
 <p>
-  <a href="https://www.prbuilder.xyz"><strong>🌐 Live Platform</strong></a> •
-  <a href="https://www.prbuilder.xyz/ats-resume-builder"><strong>📄 ATS Resume Studio</strong></a> •
-  <a href="https://www.prbuilder.xyz/developer-portfolio"><strong>🎨 Portfolio Studio</strong></a> •
-  <a href="https://www.prbuilder.xyz/custom-domain"><strong>🔗 Custom Domains</strong></a> •
-  <a href="https://www.prbuilder.xyz/blog"><strong>📚 Career Blog</strong></a>
+  <a href="https://www.shaivikaittechnologies.in">
+    <img src="https://img.shields.io/badge/Parent_Brand-Shaivika_Groups_(Shaivikait_Technologies)-0F172A?style=for-the-badge&logo=vercel&logoColor=38BDF8" alt="Shaivika Groups" />
+  </a>
 </p>
 
 </div>
@@ -46,8 +55,6 @@
 ## ✨ 1. Project Summary
 
 **PR Builder** (`https://www.prbuilder.xyz`) is an all-in-one career identity platform designed for students, software engineers, and professionals to build **ATS-compliant resumes**, launch **interactive developer portfolios**, and publish on **custom personal domains** without recurring subscription lock-ins or watermarked exports.
-
-> **Parent Brand:** **Shaivika Groups** (*Shaivikait Technologies* — [www.shaivikaittechnologies.in](https://www.shaivikaittechnologies.in))
 
 <table>
   <tr>
@@ -172,8 +179,7 @@ node kaizenq-identity/scripts/test-security-whitebox-blackbox.js
 ---
 
 <div align="center">
-  <p>
-    <strong>PR Builder</strong> — A Career Identity &amp; Portfolio Platform by <strong>Shaivika Groups</strong> (<a href="https://www.shaivikaittechnologies.in">Shaivikait Technologies</a>)
-  </p>
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:06b6d4,50:2563eb,100:0f172a&height=120&section=footer" width="100%" alt="PR Builder Footer Wave" />
+  <a href="https://www.shaivikaittechnologies.in">
+    <img src="docs/assets/readme-footer.svg" width="100%" alt="PR Builder — Shaivika Groups Footer Banner" />
+  </a>
 </div>
