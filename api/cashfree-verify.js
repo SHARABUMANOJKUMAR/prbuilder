@@ -1,6 +1,8 @@
 // Vercel Serverless Function: /api/cashfree-verify
 // Authoritative Cashfree PG Payment Verification
 
+import { checkRateLimit } from './_rateLimit.js'
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization')
@@ -9,9 +11,14 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
+  const rl = checkRateLimit(req, { windowMs: 60_000, maxRequests: 30 })
+  if (!rl.allowed) return res.status(429).json({ error: 'Rate limit exceeded. Please retry shortly.' })
+
   try {
     const orderId = (req.body && (req.body.orderId || req.body.order_id)) || ''
-    if (!orderId) return res.status(400).json({ error: 'orderId is required' })
+    if (!orderId || typeof orderId !== 'string' || orderId.length > 120) {
+      return res.status(400).json({ error: 'Valid orderId is required' })
+    }
 
     let appId = process.env.CASHFREE_APP_ID || process.env.VITE_CASHFREE_APP_ID
     let secretKey = process.env.CASHFREE_SECRET_KEY

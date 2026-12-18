@@ -4,6 +4,21 @@ import { AuthProvider } from './AuthContext.tsx'
 import { getSubdomainFromHostname, isCustomDomainHost } from '../../lib/domainUtils.ts'
 import { authService } from '../../services/authService.ts'
 
+export const PUBLIC_SEO_ROUTES = [
+  'ats-resume-builder',
+  'ai-resume-builder',
+  'developer-portfolio',
+  'custom-domain',
+  'for-students',
+  'for-developers',
+  'pricing',
+  'about',
+  'contact',
+  'blog',
+  'india',
+  'global',
+] as const
+
 export const VALID_ROUTES = [
   'home',
   'auth',
@@ -16,13 +31,15 @@ export const VALID_ROUTES = [
   'public-portfolio',
   'settings',
   'admin',
+  'not-found',
+  ...PUBLIC_SEO_ROUTES,
 ] as const
 
 export type ValidRoute = (typeof VALID_ROUTES)[number]
 
 export function sanitizeRoute(route: string | null | undefined): string {
   if (!route || typeof route !== 'string') return 'home'
-  const trimmed = route.trim()
+  const trimmed = route.trim().replace(/^\/+/, '')
   if (
     trimmed.includes('://') ||
     trimmed.startsWith('//') ||
@@ -30,10 +47,15 @@ export function sanitizeRoute(route: string | null | undefined): string {
     trimmed.startsWith('javascript:') ||
     trimmed.startsWith('data:') ||
     trimmed.startsWith('vbscript:') ||
-    trimmed.includes('/') ||
     trimmed.includes('\\')
   ) {
     return 'home'
+  }
+  if (trimmed.startsWith('blog/') && /^blog\/[a-z0-9-]+$/i.test(trimmed)) {
+    return trimmed
+  }
+  if (trimmed.includes('/')) {
+    return 'not-found'
   }
   return VALID_ROUTES.includes(trimmed as ValidRoute) ? trimmed : 'home'
 }
@@ -87,13 +109,25 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
         return 'auth'
       }
 
-      // 2e. Check standard top-level pathname routes (e.g. /dashboard, /settings, /resume, /portfolio)
-      const cleanPath = pathname.replace(/^\/+/, '').split('/')[0]
-      if (cleanPath && VALID_ROUTES.includes(cleanPath as ValidRoute)) {
-        return cleanPath
+      // 2e. Check blog article route (/blog/:slug)
+      const trimmedPath = pathname.replace(/^\/+|\/+$/g, '')
+      if (trimmedPath.startsWith('blog/')) {
+        const blogSlug = trimmedPath.slice('blog/'.length)
+        if (blogSlug && !blogSlug.includes('/')) {
+          return `blog/${blogSlug}`
+        }
+        return 'not-found'
       }
 
-      // 2f. Check Cashfree return URL order_id parameter
+      // 2f. Check standard top-level pathname routes (e.g. /dashboard, /ats-resume-builder, /blog)
+      if (trimmedPath) {
+        if (VALID_ROUTES.includes(trimmedPath as ValidRoute) && !trimmedPath.includes('/')) {
+          return trimmedPath
+        }
+        return 'not-found'
+      }
+
+      // 2g. Check Cashfree return URL order_id parameter
       const params = new URLSearchParams(window.location.search)
       if (params.has('order_id')) {
         return 'dashboard'
@@ -149,11 +183,17 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
       // When navigating away from /auth or /auth/callback to an internal route, normalize path to '/'
       const basePath = currentPath === '/auth' || currentPath.startsWith('/auth/') ? '/' : currentPath
 
+      const isCleanSeoRoute =
+        safeRoute.startsWith('blog/') ||
+        PUBLIC_SEO_ROUTES.includes(safeRoute as (typeof PUBLIC_SEO_ROUTES)[number])
+
       if (safeRoute === 'home') {
         params.delete('route')
         const newSearch = params.toString() ? `?${params.toString()}` : ''
-        window.history.pushState({ route: 'home' }, '', `${basePath}${newSearch}`)
-      } else if (safeRoute !== 'public-portfolio') {
+        window.history.pushState({ route: 'home' }, '', `/${newSearch}`)
+      } else if (isCleanSeoRoute) {
+        window.history.pushState({ route: safeRoute }, '', `/${safeRoute}`)
+      } else if (safeRoute !== 'public-portfolio' && safeRoute !== 'not-found') {
         params.set('route', safeRoute)
         window.history.pushState({ route: safeRoute }, '', `${basePath}?${params.toString()}`)
       }
@@ -200,8 +240,17 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
           setCurrentRouteState('auth')
         }
       } else {
-        const params = new URLSearchParams(window.location.search)
-        setCurrentRouteState(sanitizeRoute(params.get('route')))
+        const trimmed = pathname.replace(/^\/+|\/+$/g, '')
+        if (trimmed.startsWith('blog/')) {
+          setCurrentRouteState(sanitizeRoute(trimmed))
+        } else if (trimmed && VALID_ROUTES.includes(trimmed as ValidRoute)) {
+          setCurrentRouteState(trimmed)
+        } else if (trimmed) {
+          setCurrentRouteState('not-found')
+        } else {
+          const params = new URLSearchParams(window.location.search)
+          setCurrentRouteState(sanitizeRoute(params.get('route')))
+        }
       }
     }
 

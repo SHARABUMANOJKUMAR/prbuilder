@@ -1,6 +1,8 @@
 // Vercel Serverless Function: /api/cashfree-order
 // Authoritative Cashfree PG Order Creation with secure server-side environment credentials
 
+import { checkRateLimit } from './_rateLimit.js'
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization')
@@ -14,8 +16,16 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  const rl = checkRateLimit(req, { windowMs: 60_000, maxRequests: 20 })
+  if (!rl.allowed) {
+    return res.status(429).json({ error: 'Rate limit exceeded. Please retry shortly.' })
+  }
+
   try {
     const { productId, amountRupees, productTitle, couponCode, customerPhone, returnUrl: clientReturnUrl } = req.body || {}
+    if (!productId || typeof productId !== 'string' || productId.length > 100) {
+      return res.status(400).json({ error: 'Invalid or missing productId' })
+    }
 
     let appId = process.env.CASHFREE_APP_ID || process.env.VITE_CASHFREE_APP_ID
     let secretKey = process.env.CASHFREE_SECRET_KEY

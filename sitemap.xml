@@ -1,63 +1,147 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
-        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
-
-  <!-- Primary Homepage & Identity Studio -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.prbuilder.xyz/</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.00</priority>
   </url>
-
-  <!-- ATS Resume Builder Studio -->
   <url>
-    <loc>https://www.prbuilder.xyz/resume</loc>
-    <lastmod>2026-11-14</lastmod>
-    <changefreq>daily</changefreq>
+    <loc>https://www.prbuilder.xyz/ats-resume-builder</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
-
-  <!-- 3D Interactive Portfolio Studio -->
   <url>
-    <loc>https://www.prbuilder.xyz/portfolio</loc>
-    <lastmod>2026-11-14</lastmod>
-    <changefreq>daily</changefreq>
+    <loc>https://www.prbuilder.xyz/ai-resume-builder</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
-
-  <!-- User Authentication & Sign-in Gateway -->
   <url>
-    <loc>https://www.prbuilder.xyz/auth</loc>
-    <lastmod>2026-11-14</lastmod>
+    <loc>https://www.prbuilder.xyz/developer-portfolio</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/custom-domain</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
-
-  <!-- Domain Studio & Subdomain Publishing -->
   <url>
-    <loc>https://www.prbuilder.xyz/publish</loc>
-    <lastmod>2026-11-14</lastmod>
+    <loc>https://www.prbuilder.xyz/for-students</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/for-developers</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/india</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/global</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/pricing</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
-
-  <!-- Standalone 3D Portfolio Sub-Page -->
   <url>
-    <loc>https://www.prbuilder.xyz/portfolio-view.html</loc>
-    <lastmod>2026-11-14</lastmod>
-    <changefreq>weekly</changefreq>
+    <loc>https://www.prbuilder.xyz/about</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
-
-  <!-- Standalone ATS Resume Sub-Page -->
   <url>
-    <loc>https://www.prbuilder.xyz/resume-view.html</loc>
-    <lastmod>2026-11-14</lastmod>
+    <loc>https://www.prbuilder.xyz/contact</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog</loc>
+    <lastmod>2026-12-18</lastmod>
     <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/ats-resume-writing-guide</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.80</priority>
   </url>
-
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/common-resume-mistakes-engineers-make</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/software-engineer-resume-checklist</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/fresher-resume-format-india-global</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/developer-portfolio-guide</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/building-student-career-identity</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/how-to-use-ai-to-improve-resume-honestly</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/star-method-resume-bullet-examples</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/blog/custom-domain-portfolio-hosting-guide</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/privacy</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.50</priority>
+  </url>
+  <url>
+    <loc>https://www.prbuilder.xyz/terms</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.50</priority>
+  </url>
 </urlset>

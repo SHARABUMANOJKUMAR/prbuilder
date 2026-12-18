@@ -6,6 +6,8 @@ import { FeatureSection } from '../components/home/FeatureSection.tsx'
 import { HowItWorksSection } from '../components/home/HowItWorksSection.tsx'
 import { TemplatesSection } from '../components/home/TemplatesSection.tsx'
 import { CTASection } from '../components/home/CTASection.tsx'
+import { SeoHead } from '../components/seo/SeoHead.tsx'
+import { HOME_SEO_METADATA } from '../lib/seo.ts'
 
 export interface HomeProps {
   onOpenAuth?: (mode?: 'signin' | 'signup') => void
@@ -14,7 +16,9 @@ export interface HomeProps {
 
 export const Home: React.FC<HomeProps> = ({ onOpenAuth, onOpenBuilder }) => {
   return (
-    <PageContainer
+    <>
+      <SeoHead metadata={HOME_SEO_METADATA} />
+      <PageContainer
       onOpenAuth={onOpenAuth}
       onOpenBuilder={onOpenBuilder}
       revealNavbarOnScroll={true}
@@ -42,6 +46,7 @@ export const Home: React.FC<HomeProps> = ({ onOpenAuth, onOpenBuilder }) => {
       {/* 6. Closing Call to Action: "Make your next opportunity count." */}
       <CTASection onGetStarted={onOpenBuilder} />
     </PageContainer>
+    </>
   )
 }
 

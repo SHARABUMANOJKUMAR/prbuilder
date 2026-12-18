@@ -102,20 +102,116 @@ export const Footer: React.FC = () => {
           {/* Resources */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
-              Resources
+              Solutions &amp; Guides
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
-                <span>ATS Compliance Guide</span>
+                <a
+                  href="/ats-resume-builder"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('ats-resume-builder')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  ATS Resume Builder
+                </a>
               </li>
               <li>
-                <span>Portfolio Design Systems</span>
+                <a
+                  href="/ai-resume-builder"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('ai-resume-builder')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  AI Resume Builder
+                </a>
               </li>
               <li>
-                <span>Recruiter Formats</span>
+                <a
+                  href="/developer-portfolio"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('developer-portfolio')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Developer Portfolio
+                </a>
               </li>
               <li>
-                <span>Student Identity Standards</span>
+                <a
+                  href="/custom-domain"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('custom-domain')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Custom Domains
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/for-students"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('for-students')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  For Students
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/for-developers"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('for-developers')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  For Developers
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/india"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('india')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  India Placements
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/global"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('global')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Global Tech Careers
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/blog"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('blog')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Career Blog
+                </a>
               </li>
             </ul>
           </div>
@@ -123,9 +219,45 @@ export const Footer: React.FC = () => {
           {/* Legal & Compliance */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
-              Legal & Compliance
+              Company &amp; Legal
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
+              <li>
+                <a
+                  href="/pricing"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('pricing')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Pricing
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/about"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('about')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  About Shaivika Groups
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/contact"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setCurrentRoute('contact')
+                  }}
+                  className="hover:text-[#111827] transition-colors text-[#64748B]"
+                >
+                  Contact Support
+                </a>
+              </li>
               <li>
                 <a href="/privacy" className="hover:text-[#111827] transition-colors text-[#64748B]">
                   Privacy Policy
@@ -135,12 +267,6 @@ export const Footer: React.FC = () => {
                 <a href="/terms" className="hover:text-[#111827] transition-colors text-[#64748B]">
                   Terms of Service
                 </a>
-              </li>
-              <li>
-                <span>Refund & Cancellation Policy</span>
-              </li>
-              <li>
-                <span>Contact: support@prbuilder.xyz</span>
               </li>
             </ul>
           </div>
@@ -165,7 +291,7 @@ export const Footer: React.FC = () => {
             </p>
           </div>
           <p className="text-center sm:text-right max-w-md">
-            Architected by Shaivikait Technologies. Engineered for students, builders, and hiring teams.
+            PR Builder — A Career Identity &amp; Portfolio Platform by Shaivika Groups (Shaivikait Technologies).
           </p>
         </div>
       </Container>

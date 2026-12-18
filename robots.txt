@@ -1,17 +1,38 @@
 # ==============================================================================
 # PR Builder Robots.txt (www.prbuilder.xyz)
-# Powered by Shaivikait Technologies (www.shaivikaittechnologies.in)
+# PR Builder — A Career Identity & Portfolio Platform by Shaivika Groups
 # ==============================================================================
 
 User-agent: *
 Allow: /
-Allow: /assets/
-Allow: /portfolio-view.html
-Allow: /resume-view.html
+Allow: /ats-resume-builder
+Allow: /ai-resume-builder
+Allow: /developer-portfolio
+Allow: /custom-domain
+Allow: /for-students
+Allow: /for-developers
+Allow: /india
+Allow: /global
+Allow: /pricing
+Allow: /about
+Allow: /contact
+Allow: /blog
+Allow: /blog/
+Allow: /p/
+Allow: /privacy
+Allow: /terms
 Disallow: /admin
 Disallow: /admin/
 Disallow: /api/
+Disallow: /auth
+Disallow: /auth/
+Disallow: /dashboard
+Disallow: /builder
+Disallow: /resume
+Disallow: /portfolio
+Disallow: /portfolio-preview
+Disallow: /publish
+Disallow: /settings
 
-# Host & Sitemap Directives
 Host: https://www.prbuilder.xyz
 Sitemap: https://www.prbuilder.xyz/sitemap.xml

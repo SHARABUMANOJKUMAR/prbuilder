@@ -94,6 +94,36 @@ if (fs.existsSync(indexHtmlPath)) {
   fs.mkdirSync(authDir, { recursive: true })
   fs.copyFileSync(indexHtmlPath, path.resolve(authDir, 'index.html'))
 
+  // 4. Generate static SEO landing & blog entry points for HTTP 200 delivery
+  const staticSeoRoutes = [
+    'ats-resume-builder',
+    'ai-resume-builder',
+    'developer-portfolio',
+    'custom-domain',
+    'for-students',
+    'for-developers',
+    'india',
+    'global',
+    'pricing',
+    'about',
+    'contact',
+    'blog',
+    'blog/ats-resume-writing-guide',
+    'blog/common-resume-mistakes-engineers-make',
+    'blog/software-engineer-resume-checklist',
+    'blog/fresher-resume-format-india-global',
+    'blog/developer-portfolio-guide',
+    'blog/building-student-career-identity',
+    'blog/how-to-use-ai-to-improve-resume-honestly',
+    'blog/star-method-resume-bullet-examples',
+    'blog/custom-domain-portfolio-hosting-guide',
+  ]
+  for (const routePath of staticSeoRoutes) {
+    const targetDir = path.resolve(distDir, routePath)
+    fs.mkdirSync(targetDir, { recursive: true })
+    fs.copyFileSync(indexHtmlPath, path.resolve(targetDir, 'index.html'))
+  }
+
   console.log('✓ SPA static route fallbacks created successfully.')
 }
 

@@ -24,29 +24,40 @@ service cloud.firestore {
 
     function isValidProfile(data) {
       return data.id is string &&
+        data.id.size() <= 128 &&
         data.display_name is string &&
+        data.display_name.size() <= 120 &&
         data.headline is string &&
+        data.headline.size() <= 240 &&
         data.location is string &&
-        data.bio is string;
+        data.location.size() <= 160 &&
+        data.bio is string &&
+        data.bio.size() <= 2000;
     }
 
     function isValidResume(data) {
       return data.user_id is string &&
         data.title is string &&
+        data.title.size() <= 160 &&
         data.selected_template is string &&
+        data.selected_template.size() <= 64 &&
         data.resume_data is map;
     }
 
     function isValidPortfolio(data) {
       return data.user_id is string &&
         data.theme is string &&
+        data.theme.size() <= 64 &&
         data.publication_status in ['draft', 'published'] &&
+        (!('slug' in data) || data.slug == null || (data.slug is string && data.slug.size() <= 48)) &&
         data.portfolio_data is map;
     }
 
     function isValidDomain(data) {
       return data.user_id is string &&
         data.hostname is string &&
+        data.hostname.size() >= 4 &&
+        data.hostname.size() <= 253 &&
         data.portfolio_id is string;
     }
 
@@ -114,8 +125,12 @@ service cloud.firestore {
 
     match /payment_orders/{orderId} {
       allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
-      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
-      allow update: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() &&
+        request.resource.data.user_id == request.auth.uid &&
+        (request.resource.data.status == 'pending' || request.resource.data.amount_paise == 0 || isAdmin());
+      allow update: if (isSignedIn() &&
+        resource.data.user_id == request.auth.uid &&
+        request.resource.data.user_id == resource.data.user_id) || isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -150,7 +165,8 @@ service cloud.firestore {
 
     match /analytics_events/{eventId} {
       allow read: if isAdmin();
-      allow create: if isSignedIn() || request.resource.data.user_id == null;
+      allow create: if (isSignedIn() && request.resource.data.user_id == request.auth.uid) ||
+        request.resource.data.user_id == null;
       allow update, delete: if isAdmin();
     }
 

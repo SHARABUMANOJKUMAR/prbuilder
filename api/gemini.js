@@ -99,6 +99,8 @@ Requirements:
   }
 }
 
+import { checkRateLimit } from './_rateLimit.js'
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'content-type, authorization')
@@ -112,11 +114,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
+  const rl = checkRateLimit(req, { windowMs: 60_000, maxRequests: 25 })
+  if (!rl.allowed) {
+    return res.status(429).json({ error: 'Too many requests. Please wait a minute and try again.' })
+  }
+
   try {
     const { action, text = '', context = {} } = req.body || {}
 
-    if (!action) {
-      return res.status(400).json({ error: 'Missing required field: action' })
+    if (!action || typeof action !== 'string' || action.length > 64) {
+      return res.status(400).json({ error: 'Missing or invalid field: action' })
+    }
+
+    if (typeof text !== 'string' || text.length > 8000) {
+      return res.status(400).json({ error: 'Input text exceeds maximum allowed length (8000 chars).' })
     }
 
     if (!text && action !== 'generate_intro') {

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { Suspense, lazy, useEffect } from 'react'
 import { Home } from '../pages/Home.tsx'
 import { Dashboard } from '../pages/Dashboard/index.tsx'
 import { Builder } from '../pages/Builder/index.tsx'
@@ -14,6 +14,21 @@ import { AuthRequiredGate } from '../components/auth/AuthRequiredGate.tsx'
 import { AdminDashboard } from '../pages/Admin/index.tsx'
 import { AdminAccessDenied } from '../pages/Admin/components/AdminAccessDenied.tsx'
 import { AuthPage } from '../pages/Auth/index.tsx'
+import { applySeoMetadata, PRIVATE_ROUTE_SEO } from '../lib/seo.ts'
+import { MARKETING_PAGES, type MarketingRouteKey } from '../pages/Marketing/landingPagesData.ts'
+
+const SeoLandingPage = lazy(() =>
+  import('../pages/Marketing/SeoLandingPage.tsx').then((m) => ({ default: m.SeoLandingPage })),
+)
+const BlogIndexPage = lazy(() =>
+  import('../pages/Blog/index.tsx').then((m) => ({ default: m.BlogIndexPage })),
+)
+const BlogPostPage = lazy(() =>
+  import('../pages/Blog/BlogPostPage.tsx').then((m) => ({ default: m.BlogPostPage })),
+)
+const NotFoundPage = lazy(() =>
+  import('../pages/NotFound/index.tsx').then((m) => ({ default: m.NotFoundPage })),
+)
 
 export type RouteKey =
   | 'home'
@@ -170,6 +185,13 @@ export const AppRoutes: React.FC = () => {
   } = useApp()
   const { user } = useAuth()
 
+  useEffect(() => {
+    const privateSeo = PRIVATE_ROUTE_SEO[currentRoute]
+    if (privateSeo) {
+      applySeoMetadata(privateSeo)
+    }
+  }, [currentRoute])
+
   const handleOpenAuth = (mode: 'signin' | 'signup' = 'signup') => {
     setAuthMode(mode)
     setIsAuthOpen(true)
@@ -183,6 +205,53 @@ export const AppRoutes: React.FC = () => {
       return
     }
     setCurrentRoute(target)
+  }
+
+  if (currentRoute in MARKETING_PAGES) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+        <SeoLandingPage
+          pageKey={currentRoute as MarketingRouteKey}
+          onOpenAuth={handleOpenAuth}
+          onOpenBuilder={() => handleOpenBuilder('portfolio')}
+        />
+      </Suspense>
+    )
+  }
+
+  if (currentRoute === 'blog') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+        <BlogIndexPage
+          onOpenAuth={handleOpenAuth}
+          onOpenBuilder={() => handleOpenBuilder('portfolio')}
+        />
+      </Suspense>
+    )
+  }
+
+  if (currentRoute.startsWith('blog/')) {
+    const blogSlug = currentRoute.slice('blog/'.length)
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+        <BlogPostPage
+          slug={blogSlug}
+          onOpenAuth={handleOpenAuth}
+          onOpenBuilder={() => handleOpenBuilder('portfolio')}
+        />
+      </Suspense>
+    )
+  }
+
+  if (currentRoute === 'not-found') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F7F9FC]" />}>
+        <NotFoundPage
+          onOpenAuth={handleOpenAuth}
+          onOpenBuilder={() => handleOpenBuilder('portfolio')}
+        />
+      </Suspense>
+    )
   }
 
   switch (currentRoute) {

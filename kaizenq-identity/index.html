@@ -53,18 +53,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-    <!-- JSON-LD Structured Data: Organization & WebApplication Schemas -->
+    <!-- JSON-LD Structured Data: Organization, WebSite & SoftwareApplication Schemas -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@graph": [
           {
             "@type": "Organization",
-            "@id": "https://www.shaivikaittechnologies.in/#organization",
-            "name": "Shaivikait Technologies",
+            "@id": "https://www.prbuilder.xyz/#organization",
+            "name": "Shaivika Groups",
             "url": "https://www.shaivikaittechnologies.in",
-            "logo": "https://www.shaivikaittechnologies.in/favicon.ico",
-            "description": "Shaivikait Technologies provides innovative IT products, identity solutions, and digital engineering services.",
+            "logo": "https://res.cloudinary.com/dwv8kc9vb/image/upload/PR_Builder_Transparent_Logo_pnq6j8.png",
+            "description": "Shaivika Groups is the parent organization behind PR Builder, a career identity and portfolio platform for students, engineers, and professionals.",
             "sameAs": [
               "https://www.shaivikaittechnologies.in",
               "https://www.prbuilder.xyz"
@@ -75,36 +75,33 @@
             "@id": "https://www.prbuilder.xyz/#website",
             "url": "https://www.prbuilder.xyz/",
             "name": "PR Builder",
-            "description": "PR Builder by Shaivikait Technologies — ATS Resume Builder, 3D Portfolios & Verified Personal Domains.",
+            "description": "PR Builder — A Career Identity & Portfolio Platform by Shaivika Groups.",
             "publisher": {
-              "@id": "https://www.shaivikaittechnologies.in/#organization"
+              "@id": "https://www.prbuilder.xyz/#organization"
             },
-            "inLanguage": "en-US"
+            "inLanguage": "en"
           },
           {
-            "@type": "WebApplication",
-            "@id": "https://www.prbuilder.xyz/#webapp",
-            "name": "PR Builder Studio",
+            "@type": "SoftwareApplication",
+            "@id": "https://www.prbuilder.xyz/#software",
+            "name": "PR Builder",
             "url": "https://www.prbuilder.xyz/",
             "applicationCategory": "BusinessApplication",
-            "operatingSystem": "All",
-            "browserRequirements": "Requires JavaScript. Requires HTML5.",
-            "creator": {
-              "@id": "https://www.shaivikaittechnologies.in/#organization"
+            "operatingSystem": "Web",
+            "publisher": {
+              "@id": "https://www.prbuilder.xyz/#organization"
             },
             "offers": {
               "@type": "Offer",
               "price": "0",
-              "priceCurrency": "INR",
-              "availability": "https://schema.org/InStock"
+              "priceCurrency": "INR"
             },
             "featureList": [
-              "ATS-Compliant Resume Builder",
-              "3D Interactive Portfolio Showcase",
-              "Custom Domain Connection with Instant Edge DNS",
-              "Subdomain Hosting (username.prbuilder.xyz)",
-              "Real-Time Gemini AI Resume Assistant",
-              "Verified Student Identity Credential"
+              "Free ATS-Compliant Resume Builder",
+              "AI Resume Summary & STAR Bullet Generator",
+              "Interactive Developer Portfolio Builder",
+              "Custom Domain & Subdomain Hosting",
+              "Standalone ZIP & A4 PDF Export"
             ]
           }
         ]

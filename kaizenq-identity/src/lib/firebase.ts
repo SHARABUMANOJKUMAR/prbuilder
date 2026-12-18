@@ -1,6 +1,12 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
 import { getAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore'
 import { getStorage, type FirebaseStorage } from 'firebase/storage'
 import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } from 'firebase/analytics'
 
@@ -22,7 +28,21 @@ export function isFirebaseConfigured(): boolean {
 
 export const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
 export const auth: Auth = getAuth(app)
-export const db: Firestore = getFirestore(app, FIRESTORE_DATABASE_ID)
+
+let firestoreInstance: Firestore
+try {
+  firestoreInstance =
+    typeof window !== 'undefined'
+      ? initializeFirestore(
+          app,
+          { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) },
+          FIRESTORE_DATABASE_ID,
+        )
+      : getFirestore(app, FIRESTORE_DATABASE_ID)
+} catch {
+  firestoreInstance = getFirestore(app, FIRESTORE_DATABASE_ID)
+}
+export const db: Firestore = firestoreInstance
 export const storage: FirebaseStorage = getStorage(app)
 
 let analyticsInstance: Analytics | null = null
