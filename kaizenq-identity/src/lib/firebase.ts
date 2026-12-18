@@ -6,7 +6,7 @@ import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } fro
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAikZuxeABzgc-XJUT1-VRyEZgLf7NZBeE',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'pr-builders.firebaseapp.com',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'auth.prbuilder.xyz',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'pr-builders',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'pr-builders.firebasestorage.app',
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '291777057582',

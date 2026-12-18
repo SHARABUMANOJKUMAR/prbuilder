@@ -127,10 +127,14 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
-                <span>Privacy Policy</span>
+                <a href="/privacy" className="hover:text-[#111827] transition-colors text-[#64748B]">
+                  Privacy Policy
+                </a>
               </li>
               <li>
-                <span>Terms of Service</span>
+                <a href="/terms" className="hover:text-[#111827] transition-colors text-[#64748B]">
+                  Terms of Service
+                </a>
               </li>
               <li>
                 <span>Refund & Cancellation Policy</span>
