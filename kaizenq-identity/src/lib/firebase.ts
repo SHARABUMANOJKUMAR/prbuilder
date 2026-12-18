@@ -11,13 +11,13 @@ import { getStorage, type FirebaseStorage } from 'firebase/storage'
 import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } from 'firebase/analytics'
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAikZuxeABzgc-XJUT1-VRyEZgLf7NZBeE',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'auth.prbuilder.xyz',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'pr-builders',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'pr-builders.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '291777057582',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:291777057582:web:1a4eff14f6d8383769e0bf',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-YPSR2CJ9GR',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 }
 
 export const FIRESTORE_DATABASE_ID = import.meta.env.VITE_FIRESTORE_DATABASE_ID || 'pr-builders-db'
