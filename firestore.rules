@@ -1,0 +1,166 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'admin@gmail.com' ||
+        request.auth.token.email == 'bhanuprakashachari5092@gmail.com' ||
+        (
+          exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.is_admin == true
+        )
+      );
+    }
+
+    function isValidProfile(data) {
+      return data.id is string &&
+        data.display_name is string &&
+        data.headline is string &&
+        data.location is string &&
+        data.bio is string;
+    }
+
+    function isValidResume(data) {
+      return data.user_id is string &&
+        data.title is string &&
+        data.selected_template is string &&
+        data.resume_data is map;
+    }
+
+    function isValidPortfolio(data) {
+      return data.user_id is string &&
+        data.theme is string &&
+        data.publication_status in ['draft', 'published'] &&
+        data.portfolio_data is map;
+    }
+
+    function isValidDomain(data) {
+      return data.user_id is string &&
+        data.hostname is string &&
+        data.portfolio_id is string;
+    }
+
+    match /profiles/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) &&
+        isValidProfile(request.resource.data) &&
+        (!('is_admin' in request.resource.data) || request.resource.data.is_admin == false);
+      allow update: if (isOwner(userId) &&
+        isValidProfile(request.resource.data) &&
+        request.resource.data.is_admin == resource.data.is_admin) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /resumes/{resumeId} {
+      allow read: if (isSignedIn() && (resumeId == request.auth.uid || resource.data.user_id == request.auth.uid)) || isAdmin();
+      allow create: if isSignedIn() &&
+        request.resource.data.user_id == request.auth.uid &&
+        isValidResume(request.resource.data);
+      allow update: if (isSignedIn() &&
+        resource.data.user_id == request.auth.uid &&
+        request.resource.data.user_id == resource.data.user_id &&
+        isValidResume(request.resource.data)) || isAdmin();
+      allow delete: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+    }
+
+    match /portfolios/{portfolioId} {
+      allow read: if resource.data.publication_status == 'published' ||
+        (isSignedIn() && (portfolioId == request.auth.uid || resource.data.user_id == request.auth.uid)) ||
+        isAdmin();
+      allow create: if isSignedIn() &&
+        request.resource.data.user_id == request.auth.uid &&
+        isValidPortfolio(request.resource.data);
+      allow update: if (isSignedIn() &&
+        resource.data.user_id == request.auth.uid &&
+        request.resource.data.user_id == resource.data.user_id &&
+        isValidPortfolio(request.resource.data)) || isAdmin();
+      allow delete: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+    }
+
+    match /domains/{domainId} {
+      allow read: if resource.data.connection_status == 'active' ||
+        (isSignedIn() && resource.data.user_id == request.auth.uid) ||
+        isAdmin();
+      allow create: if isSignedIn() &&
+        request.resource.data.user_id == request.auth.uid &&
+        isValidDomain(request.resource.data);
+      allow update: if (isSignedIn() &&
+        resource.data.user_id == request.auth.uid &&
+        request.resource.data.user_id == resource.data.user_id &&
+        isValidDomain(request.resource.data)) || isAdmin();
+      allow delete: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+    }
+
+    match /publication_events/{eventId} {
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /payment_products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /payment_orders/{orderId} {
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /user_entitlements/{entitlementId} {
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create, update: if (isSignedIn() && request.resource.data.user_id == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /coupon_redemptions/{redemptionId} {
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /domain_claims/{claimId} {
+      allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /domain_sponsorship_eligibilities/{eligId} {
+      allow read: if isSignedIn() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /analytics_events/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() || request.resource.data.user_id == null;
+      allow update, delete: if isAdmin();
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

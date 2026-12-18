@@ -1,13 +1,12 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import type { User, Session } from '@supabase/supabase-js'
-import { authService } from '../../services/authService.ts'
+import { authService, type AppUser, type AppSession } from '../../services/authService.ts'
 import { profileService, type Profile } from '../../services/profileService.ts'
-import { isSupabaseConfigured } from '../../lib/supabase.ts'
+import { isFirebaseConfigured } from '../../lib/firebase.ts'
 import { useApp } from './AppContext.ts'
 
 export interface AuthContextType {
-  user: User | null
-  session: Session | null
+  user: AppUser | null
+  session: AppSession | null
   profile: Profile | null
   isAdmin: boolean
   isLoading: boolean
@@ -20,13 +19,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setCurrentRoute } = useApp()
-  const [user, setUser] = useState<User | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
+  const [user, setUser] = useState<AppUser | null>(null)
+  const [session, setSession] = useState<AppSession | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
-  const isConfigured = isSupabaseConfigured()
+  const isConfigured = isFirebaseConfigured()
 
-  const fetchProfile = useCallback(async (userId: string, authUser?: User | null) => {
+  const fetchProfile = useCallback(async (userId: string, authUser?: AppUser | null) => {
     try {
       if (authUser) {
         const { data: synced } = await profileService.syncProfileWithAuthUser(authUser)
@@ -56,7 +55,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return
     }
 
-    // Initial session load
     authService.getSession().then(({ session: initialSession }) => {
       setSession(initialSession)
       setUser(initialSession?.user ?? null)
@@ -66,7 +64,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(false)
     })
 
-    // Listen to auth changes
     const subscription = authService.onAuthStateChange(async (event, newSession) => {
       setSession(newSession)
       setUser(newSession?.user ?? null)
@@ -135,7 +132,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 }
 
-export function useAuth(): AuthContextType {
+// eslint-disable-next-line react-refresh/only-export-components
+export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext)
   if (!context) {
     throw new Error('useAuth must be used within an AuthProvider')

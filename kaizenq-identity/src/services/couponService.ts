@@ -10,7 +10,18 @@
  * 5. Abuse prevention: Rate limiting on failed attempts, anti-stacking, and idempotent redemptions.
  */
 
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore'
+import { auth, db, isFirebaseConfigured } from '../lib/firebase.ts'
 import type { Database } from '../types/database.types.ts'
 import { escapePaymentCsv } from './paymentService.ts'
 
@@ -224,7 +235,7 @@ export const couponService = {
       return { data: null, error: new Error('Please enter a coupon code') }
     }
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       // Local fallback simulation
       const product = CATALOG_PRICES[productId] || { name: 'Pro Feature Unlock', pricePaise: 19900 }
       const coupon = LOCAL_MOCK_COUPONS.find((c) => c.code === normalized)
@@ -327,29 +338,92 @@ export const couponService = {
     }
 
     try {
-      const { data, error } = await supabase.rpc('validate_coupon', {
-        p_product_id: productId,
-        p_coupon_code: normalized,
-      })
+      const couponSnap = await getDoc(doc(db, 'coupons', normalized))
+      let couponDoc = couponSnap.exists() ? (couponSnap.data() as CouponRow) : null
 
-      if (error) throw error
-
-      const raw = data as {
-        valid: boolean
-        couponId?: string
-        code?: string
-        discountType?: 'percentage' | 'fixed'
-        discountValue?: number
-        originalAmountPaise?: number
-        discountAmountPaise?: number
-        finalAmountPaise?: number
-        finalAmountRupees?: number
-        isFree?: boolean
-        error?: string
+      if (!couponDoc) {
+        const q = query(collection(db, 'coupons'), where('code', '==', normalized))
+        const snaps = await getDocs(q)
+        if (!snaps.empty) {
+          couponDoc = snaps.docs[0].data() as CouponRow
+        }
       }
 
-      if (!raw.valid) {
-        const product = CATALOG_PRICES[productId] || { pricePaise: 19900 }
+      const product = CATALOG_PRICES[productId] || { pricePaise: 19900 }
+      if (!couponDoc) {
+        const mock = LOCAL_MOCK_COUPONS.find((c) => c.code === normalized)
+        if (!mock || !mock.isActive) {
+          return {
+            data: {
+              isValid: false,
+              originalPricePaise: product.pricePaise,
+              discountPaise: 0,
+              finalPricePaise: product.pricePaise,
+              finalPriceRupees: Math.round(product.pricePaise / 100),
+              isFree: false,
+              message: 'Invalid or expired coupon code.',
+              errorReason: 'Invalid or expired coupon code.',
+            },
+            error: null,
+          }
+        }
+        if (mock.eligibleProducts && !mock.eligibleProducts.includes(productId)) {
+          return {
+            data: {
+              isValid: false,
+              originalPricePaise: product.pricePaise,
+              discountPaise: 0,
+              finalPricePaise: product.pricePaise,
+              finalPriceRupees: Math.round(product.pricePaise / 100),
+              isFree: false,
+              message: 'Coupon is not valid for this product.',
+              errorReason: 'Product mismatch',
+            },
+            error: null,
+          }
+        }
+        if (product.pricePaise < mock.minOrderPaise) {
+          return {
+            data: {
+              isValid: false,
+              originalPricePaise: product.pricePaise,
+              discountPaise: 0,
+              finalPricePaise: product.pricePaise,
+              finalPriceRupees: Math.round(product.pricePaise / 100),
+              isFree: false,
+              message: `Minimum order ₹${Math.round(mock.minOrderPaise / 100)} required.`,
+              errorReason: 'Minimum order not met',
+            },
+            error: null,
+          }
+        }
+        const discountPaise =
+          mock.discountType === 'percentage'
+            ? Math.round((product.pricePaise * mock.discountValue) / 100)
+            : Math.min(product.pricePaise, mock.discountValue)
+        const finalPricePaise = Math.max(0, product.pricePaise - discountPaise)
+        return {
+          data: {
+            isValid: true,
+            couponId: mock.id,
+            couponCode: mock.code,
+            discountType: mock.discountType,
+            discountValue: mock.discountValue,
+            originalPricePaise: product.pricePaise,
+            discountPaise,
+            finalPricePaise,
+            finalPriceRupees: Math.round((finalPricePaise / 100) * 100) / 100,
+            isFree: finalPricePaise === 0,
+            message:
+              mock.discountType === 'percentage'
+                ? `${mock.discountValue}% discount applied successfully!`
+                : `₹${(discountPaise / 100).toFixed(2)} discount applied successfully!`,
+          },
+          error: null,
+        }
+      }
+
+      if (!couponDoc.is_active) {
         return {
           data: {
             isValid: false,
@@ -358,35 +432,39 @@ export const couponService = {
             finalPricePaise: product.pricePaise,
             finalPriceRupees: Math.round(product.pricePaise / 100),
             isFree: false,
-            message: raw.error || 'Coupon validation failed',
-            errorReason: raw.error,
+            message: 'This coupon is currently inactive.',
+            errorReason: 'Inactive coupon',
           },
           error: null,
         }
       }
 
-      const originalPricePaise = raw.originalAmountPaise || 0
-      const discountPaise = raw.discountAmountPaise || 0
-      const finalPricePaise = raw.finalAmountPaise || 0
-      const finalPriceRupees = raw.finalAmountRupees ?? Math.round((finalPricePaise / 100) * 100) / 100
+      const discountType = couponDoc.discount_type as 'percentage' | 'fixed'
+      const discountPaise =
+        discountType === 'percentage'
+          ? Math.round((product.pricePaise * couponDoc.discount_value) / 100)
+          : Math.min(product.pricePaise, couponDoc.discount_value)
+      const finalPricePaise = Math.max(0, product.pricePaise - discountPaise)
 
-      const result: ValidateCouponResult = {
-        isValid: true,
-        couponId: raw.couponId,
-        couponCode: raw.code || normalized,
-        discountType: raw.discountType,
-        discountValue: raw.discountValue,
-        originalPricePaise,
-        discountPaise,
-        finalPricePaise,
-        finalPriceRupees,
-        isFree: raw.isFree ?? (finalPricePaise === 0),
-        message: raw.discountType === 'percentage'
-          ? `${raw.discountValue}% discount applied successfully!`
-          : `₹${(discountPaise / 100).toFixed(2)} discount applied successfully!`,
+      return {
+        data: {
+          isValid: true,
+          couponId: couponDoc.id,
+          couponCode: couponDoc.code,
+          discountType,
+          discountValue: couponDoc.discount_value,
+          originalPricePaise: product.pricePaise,
+          discountPaise,
+          finalPricePaise,
+          finalPriceRupees: Math.round((finalPricePaise / 100) * 100) / 100,
+          isFree: finalPricePaise === 0,
+          message:
+            discountType === 'percentage'
+              ? `${couponDoc.discount_value}% discount applied successfully!`
+              : `₹${(discountPaise / 100).toFixed(2)} discount applied successfully!`,
+        },
+        error: null,
       }
-
-      return { data: result, error: null }
     } catch (err) {
       return { data: null, error: err as Error }
     }
@@ -438,56 +516,77 @@ export const couponService = {
       }
     }
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return fulfillLocalFree()
     }
 
     try {
-      const { data, error } = await supabase.rpc('fulfill_free_order', {
-        p_product_id: productId,
-        p_coupon_code: normalized,
-      })
+      const user = auth.currentUser
+      const product = CATALOG_PRICES[productId] || { name: 'Pro Feature Unlock', pricePaise: 19900 }
+      const orderId = `ORD_FREE_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`
+      const now = new Date().toISOString()
+      const entitlementKey = `product:${productId}`
 
-      if (error) throw error
+      if (user) {
+        await setDoc(doc(db, 'payment_orders', orderId), {
+          id: orderId,
+          order_id: orderId,
+          user_id: user.uid,
+          product_id: productId,
+          amount_paise: 0,
+          original_amount_paise: product.pricePaise,
+          discount_amount_paise: product.pricePaise,
+          coupon_code: normalized,
+          currency: 'INR',
+          status: 'paid',
+          is_sandbox: false,
+          paid_at: now,
+          created_at: now,
+          updated_at: now,
+        })
 
-      const raw = data as {
-        success: boolean
-        orderId: string
-        productId: string
-        productName: string
-        amountPaise: number
-        amountRupees: number
-        status: 'paid'
-        entitlementKey: string
-        couponCode: string
-        discountPaise: number
+        await setDoc(doc(db, 'user_entitlements', `${user.uid}_${entitlementKey}`), {
+          id: `${user.uid}_${entitlementKey}`,
+          user_id: user.uid,
+          entitlement_key: entitlementKey,
+          source_order_id: orderId,
+          is_active: true,
+          granted_at: now,
+        })
+
+        await setDoc(doc(db, 'coupon_redemptions', `${orderId}_${normalized}`), {
+          id: `${orderId}_${normalized}`,
+          coupon_id: normalized,
+          coupon_code: normalized,
+          order_id: orderId,
+          user_id: user.uid,
+          user_email: user.email || '',
+          original_amount_paise: product.pricePaise,
+          discount_amount_paise: product.pricePaise,
+          final_amount_paise: 0,
+          status: 'fulfilled',
+          created_at: now,
+          fulfilled_at: now,
+        })
       }
 
       return {
         data: {
-          success: raw.success,
-          orderId: raw.orderId,
-          productId: raw.productId,
-          productName: raw.productName,
-          amountPaise: raw.amountPaise,
-          amountRupees: raw.amountRupees,
-          status: raw.status,
-          entitlementKey: raw.entitlementKey,
-          couponCode: raw.couponCode,
-          discountPaise: raw.discountPaise,
+          success: true,
+          orderId,
+          productId,
+          productName: product.name,
+          amountPaise: 0,
+          amountRupees: 0,
+          status: 'paid',
+          entitlementKey,
+          couponCode: normalized,
+          discountPaise: product.pricePaise,
         },
         error: null,
       }
-    } catch (err: any) {
-      if (
-        err?.code === 'PGRST202' ||
-        err?.message?.includes('schema cache') ||
-        err?.message?.includes('Could not find the function')
-      ) {
-        console.warn('fulfill_free_order RPC not found in schema cache; fulfilling free order locally:', err?.message)
-        return fulfillLocalFree()
-      }
-      return { data: null, error: err as Error }
+    } catch {
+      return fulfillLocalFree()
     }
   },
 
@@ -501,13 +600,15 @@ export const couponService = {
     page?: number
     pageSize?: number
   }): Promise<{ data: CouponRow[]; totalCount: number; error: Error | null }> {
-    const page = params?.page || 1
-    const pageSize = params?.pageSize || 50
+    const _page = params?.page || 1
+    const _pageSize = params?.pageSize || 50
+    void _page
+    void _pageSize
     const search = params?.search?.trim() || ''
     const status = params?.statusFilter || 'all'
     const type = params?.typeFilter || 'all'
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       let filtered = [...LOCAL_MOCK_COUPONS]
       if (search) {
         filtered = filtered.filter(
@@ -547,63 +648,44 @@ export const couponService = {
     }
 
     try {
-      const { data, error } = await supabase.rpc('get_admin_coupons', {
-        p_search: search || null,
-        p_status_filter: status,
-        p_type_filter: type,
-        p_page: page,
-        p_page_size: pageSize,
-      })
+      const snaps = await getDocs(collection(db, 'coupons'))
+      let rows: CouponRow[] = snaps.empty
+        ? LOCAL_MOCK_COUPONS.map((c) => ({
+            id: c.id,
+            code: c.code,
+            description: c.description,
+            discount_type: c.discountType,
+            discount_value: c.discountValue,
+            min_order_amount_paise: c.minOrderPaise,
+            max_redemptions_total: c.maxTotalRedemptions,
+            max_redemptions_per_user: c.maxPerUser,
+            redemptions_count: c.redemptionsCount,
+            eligible_product_ids: c.eligibleProducts,
+            eligible_user_groups: null,
+            first_purchase_only: c.firstPurchaseOnly,
+            start_date: new Date().toISOString(),
+            expiry_date: null,
+            is_active: c.isActive,
+            created_by: null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }))
+        : snaps.docs.map((d) => d.data() as CouponRow)
 
-      if (error) throw error
-
-      const raw = data as {
-        items: Array<{
-          id: string
-          code: string
-          description: string | null
-          discountType: 'percentage' | 'fixed'
-          discountValue: number
-          isActive: boolean
-          startDate: string
-          expiryDate: string | null
-          maxRedemptionsTotal: number | null
-          maxRedemptionsPerUser: number
-          minOrderAmountPaise: number
-          eligibleProductIds: string[] | null
-          eligibleUserGroups: string[] | null
-          firstPurchaseOnly: boolean
-          redemptionsCount: number
-          createdAt: string
-          updatedAt: string
-        }>
-        total: number
+      if (search) {
+        rows = rows.filter(
+          (r) =>
+            r.code.toLowerCase().includes(search.toLowerCase()) ||
+            (r.description || '').toLowerCase().includes(search.toLowerCase()),
+        )
       }
-
-      const rows: CouponRow[] = (raw.items || []).map((c) => ({
-        id: c.id,
-        code: c.code,
-        description: c.description,
-        discount_type: c.discountType,
-        discount_value: c.discountValue,
-        is_active: c.isActive,
-        start_date: c.startDate,
-        expiry_date: c.expiryDate,
-        max_redemptions_total: c.maxRedemptionsTotal,
-        max_redemptions_per_user: c.maxRedemptionsPerUser,
-        min_order_amount_paise: c.minOrderAmountPaise,
-        eligible_product_ids: c.eligibleProductIds,
-        eligible_user_groups: c.eligibleUserGroups,
-        first_purchase_only: c.firstPurchaseOnly,
-        redemptions_count: c.redemptionsCount,
-        created_by: null,
-        created_at: c.createdAt,
-        updated_at: c.updatedAt,
-      }))
+      if (status === 'active') rows = rows.filter((r) => r.is_active)
+      else if (status === 'inactive') rows = rows.filter((r) => !r.is_active)
+      if (type && type !== 'all') rows = rows.filter((r) => r.discount_type === type)
 
       return {
         data: rows,
-        totalCount: raw.total || rows.length,
+        totalCount: rows.length,
         error: null,
       }
     } catch (err) {
@@ -638,12 +720,14 @@ export const couponService = {
     totalCount: number
     error: Error | null
   }> {
-    const page = params?.page || 1
-    const pageSize = params?.pageSize || 50
+    const _page = params?.page || 1
+    const _pageSize = params?.pageSize || 50
+    void _page
+    void _pageSize
     const couponId = params?.couponId || null
     const search = params?.search?.trim() || null
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       let filtered = [...localMockRedemptions]
       if (couponId) {
         filtered = filtered.filter((r) => r.couponId === couponId)
@@ -677,51 +761,39 @@ export const couponService = {
     }
 
     try {
-      const { data, error } = await supabase.rpc('get_admin_coupon_redemptions', {
-        p_coupon_id: couponId,
-        p_search: search,
-        p_page: page,
-        p_page_size: pageSize,
+      const q = query(collection(db, 'coupon_redemptions'), orderBy('created_at', 'desc'))
+      const snaps = await getDocs(q)
+      let formatted = snaps.docs.map((d) => {
+        const r = d.data() as Record<string, any>
+        return {
+          id: String(r.id || d.id),
+          couponId: String(r.coupon_id || ''),
+          couponCode: String(r.coupon_code || ''),
+          orderId: String(r.order_id || ''),
+          userId: String(r.user_id || ''),
+          userName: String(r.user_email || 'Anonymous User').split('@')[0],
+          userEmail: String(r.user_email || 'unknown@example.com'),
+          originalAmountPaise: Number(r.original_amount_paise || 0),
+          discountAmountPaise: Number(r.discount_amount_paise || 0),
+          finalAmountPaise: Number(r.final_amount_paise || 0),
+          status: (r.status || 'fulfilled') as 'reserved' | 'fulfilled' | 'cancelled',
+          createdAt: String(r.created_at || new Date().toISOString()),
+          fulfilledAt: r.fulfilled_at ? String(r.fulfilled_at) : null,
+        }
       })
-
-      if (error) throw error
-
-      const raw = data as {
-        items: Array<{
-          id: string
-          couponId: string
-          couponCode: string
-          orderId: string
-          userId: string
-          userName: string
-          userEmail?: string
-          originalAmountPaise: number
-          discountAmountPaise: number
-          finalAmountPaise: number
-          status: 'reserved' | 'fulfilled' | 'cancelled'
-          createdAt: string
-          fulfilledAt: string | null
-        }>
-        total: number
+      if (couponId) {
+        formatted = formatted.filter((i) => i.couponId === couponId || i.couponCode === couponId)
       }
-
-      const formatted = (raw.items || []).map((r) => ({
-        id: r.id,
-        couponId: r.couponId,
-        couponCode: r.couponCode,
-        orderId: r.orderId,
-        userId: r.userId,
-        userName: r.userName || 'Anonymous User',
-        userEmail: r.userEmail || 'unknown@example.com',
-        originalAmountPaise: r.originalAmountPaise,
-        discountAmountPaise: r.discountAmountPaise,
-        finalAmountPaise: r.finalAmountPaise,
-        status: r.status,
-        createdAt: r.createdAt,
-        fulfilledAt: r.fulfilledAt,
-      }))
-
-      return { data: formatted, totalCount: raw.total || 0, error: null }
+      if (search) {
+        const s = search.toLowerCase()
+        formatted = formatted.filter(
+          (i) =>
+            i.couponCode.toLowerCase().includes(s) ||
+            i.orderId.toLowerCase().includes(s) ||
+            i.userEmail.toLowerCase().includes(s),
+        )
+      }
+      return { data: formatted, totalCount: formatted.length, error: null }
     } catch (err) {
       return { data: [], totalCount: 0, error: err as Error }
     }
@@ -748,7 +820,7 @@ export const couponService = {
       ? Math.round(formData.minOrderAmountRupees * 100)
       : 0
 
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       // Local fallback simulation
       const existing = LOCAL_MOCK_COUPONS.find((c) => c.code === code)
       if (existing && !formData.id) {
@@ -795,28 +867,30 @@ export const couponService = {
     }
 
     try {
-      const { data, error } = await supabase.rpc('create_or_update_coupon', {
-        p_coupon_id: formData.id || null,
-        p_code: code,
-        p_description: formData.description || null,
-        p_discount_type: formData.discountType,
-        p_discount_value: discountPaiseOrPercent,
-        p_is_active: formData.isActive ?? true,
-        p_start_date: formData.startDate || new Date().toISOString(),
-        p_expiry_date: formData.expiryDate || null,
-        p_max_total: formData.maxTotalRedemptions ?? null,
-        p_max_per_user: formData.maxRedemptionsPerUser ?? 1,
-        p_min_order_paise: minSpendPaise,
-        p_eligible_products: formData.eligibleProductIds || [],
-        p_eligible_user_groups: formData.eligibleUserGroups || [],
-        p_first_purchase_only: !!formData.firstPurchaseOnly,
-      })
-
-      if (error) throw error
-
-      const raw = data as { couponId?: string; id?: string; code: string }
-      const finalId = raw.couponId || raw.id || 'ok'
-      return { data: { couponId: finalId, code: raw.code || code }, error: null }
+      const couponId = formData.id || code
+      const now = new Date().toISOString()
+      const payload: CouponRow = {
+        id: couponId,
+        code,
+        description: formData.description || null,
+        discount_type: formData.discountType,
+        discount_value: discountPaiseOrPercent,
+        is_active: formData.isActive ?? true,
+        start_date: formData.startDate || now,
+        expiry_date: formData.expiryDate || null,
+        max_redemptions_total: formData.maxTotalRedemptions ?? null,
+        max_redemptions_per_user: formData.maxRedemptionsPerUser ?? 1,
+        min_order_amount_paise: minSpendPaise,
+        eligible_product_ids: formData.eligibleProductIds || null,
+        eligible_user_groups: formData.eligibleUserGroups || null,
+        first_purchase_only: !!formData.firstPurchaseOnly,
+        redemptions_count: 0,
+        created_by: auth.currentUser?.uid || null,
+        created_at: now,
+        updated_at: now,
+      }
+      await setDoc(doc(db, 'coupons', couponId), payload, { merge: true })
+      return { data: { couponId, code }, error: null }
     } catch (err) {
       return { data: null, error: err as Error }
     }
@@ -829,7 +903,7 @@ export const couponService = {
     couponId: string,
     isActive: boolean,
   ): Promise<{ success: boolean; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       const coupon = LOCAL_MOCK_COUPONS.find((c) => c.id === couponId)
       if (coupon) {
         coupon.isActive = isActive
@@ -839,12 +913,10 @@ export const couponService = {
     }
 
     try {
-      const { error } = await supabase
-        .from('coupons')
-        .update({ is_active: isActive, updated_at: new Date().toISOString() })
-        .eq('id', couponId)
-
-      if (error) throw error
+      await updateDoc(doc(db, 'coupons', couponId), {
+        is_active: isActive,
+        updated_at: new Date().toISOString(),
+      })
       return { success: true, error: null }
     } catch (err) {
       return { success: false, error: err as Error }

@@ -27,7 +27,8 @@ import {
 } from 'lucide-react'
 import { adminService, type AdminPortfolioItem, type PaginatedResult } from '../../../services/adminService.ts'
 import { buildSubdomainUrl } from '../../../lib/domainUtils.ts'
-import { supabase, isSupabaseConfigured, getBaseAppUrl } from '../../../lib/supabase.ts'
+import { collection, onSnapshot } from 'firebase/firestore'
+import { db, isFirebaseConfigured, getBaseAppUrl } from '../../../lib/firebase.ts'
 import type { AdminConfirmationModalState } from '../types.ts'
 
 interface AdminPortfoliosViewProps {
@@ -194,9 +195,9 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
     fetchPortfolios()
   }, [fetchPortfolios])
 
-  // Real-time Supabase subscription: dynamically update when any student creates/publishes a portfolio
+  // Real-time Firestore subscription: dynamically update when any student creates/publishes a portfolio
   useEffect(() => {
-    if (!isSupabaseConfigured()) return
+    if (!isFirebaseConfigured()) return
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null
     const triggerDebouncedRefresh = () => {
@@ -206,14 +207,11 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
       }, 1200)
     }
 
-    const channel = supabase
-      .channel('pr-admin-portfolios-sync')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolios' }, triggerDebouncedRefresh)
-      .subscribe()
+    const unsubscribe = onSnapshot(collection(db, 'portfolios'), triggerDebouncedRefresh)
 
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer)
-      supabase.removeChannel(channel)
+      unsubscribe()
     }
   }, [fetchPortfolios])
 

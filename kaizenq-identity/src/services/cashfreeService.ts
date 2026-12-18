@@ -10,7 +10,6 @@
  * - Webhook HMAC-SHA256 signature verification utility
  */
 
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
 import { paymentService, type CreateOrderResult } from './paymentService.ts'
 
 export interface CashfreeCustomerDetails {
@@ -340,41 +339,7 @@ export const cashfreeService = {
         // Fall through for local simulation
       }
 
-      // 2. Try Supabase Edge Function
-      if (isSupabaseConfigured()) {
-        try {
-          const { data: edgeData, error: edgeError } = await supabase.functions.invoke(
-            'cashfree-order',
-            {
-              body: {
-                productId,
-                couponCode: couponCode ? couponCode.trim().toUpperCase() : undefined,
-                customerPhone: customer?.customerPhone,
-              },
-            },
-          )
-
-          if (!edgeError && edgeData && edgeData.paymentSessionId) {
-            return {
-              data: {
-                orderId: edgeData.orderId,
-                paymentSessionId: edgeData.paymentSessionId,
-                cfOrderId: edgeData.cfOrderId,
-                amountRupees: edgeData.amountRupees,
-                amountPaise: edgeData.amountPaise,
-                currency: edgeData.currency || 'INR',
-                orderStatus: edgeData.orderStatus || 'ACTIVE',
-                expiresAt: edgeData.expiresAt,
-              },
-              error: null,
-            }
-          }
-        } catch (e) {
-          // Fall through
-        }
-      }
-
-      // 3. In production mode, do not generate mock sessions
+      // 2. In production mode, do not generate mock sessions
       if (!isSandbox && this.getMode() === 'production') {
         return {
           data: null,
@@ -499,38 +464,7 @@ export const cashfreeService = {
         // Fall through
       }
 
-      // 2. Try Supabase Edge Function
-      if (isSupabaseConfigured()) {
-        try {
-          const { data: edgeData, error: edgeError } = await supabase.functions.invoke(
-            'cashfree-verify',
-            {
-              body: { orderId },
-            },
-          )
-
-          if (!edgeError && edgeData) {
-            if (edgeData.status === 'paid' || edgeData.success) {
-              await paymentService.verifyAndFulfill(
-                orderId,
-                edgeData.utr || 'CASHFREE_VERIFIED',
-                undefined,
-                undefined,
-                false,
-              )
-              return {
-                success: true,
-                status: 'paid',
-                utr: edgeData.utr,
-              }
-            }
-          }
-        } catch (e) {
-          // Fall through
-        }
-      }
-
-      // 3. Check via database order status
+      // 2. Check via database order status
       const statusRes = await paymentService.getOrderStatus(orderId)
       return {
         success: statusRes.status === 'paid',

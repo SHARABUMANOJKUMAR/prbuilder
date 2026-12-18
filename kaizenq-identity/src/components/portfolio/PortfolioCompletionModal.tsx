@@ -18,7 +18,7 @@ import { Button } from '../ui/Button.tsx'
 import type { PortfolioData } from '../../pages/Portfolio/types.ts'
 import { downloadPortfolioZip, hasSufficientPortfolioContent } from '../../services/portfolioExportService.ts'
 import { portfolioService, type PortfolioRow } from '../../services/portfolioService.ts'
-import { getBaseAppUrl } from '../../lib/supabase.ts'
+import { getBaseAppUrl } from '../../lib/firebase.ts'
 import {
   getPlatformDomain,
   validateSubdomainSlug,
@@ -634,7 +634,7 @@ export const PortfolioCompletionModal: React.FC<PortfolioCompletionModalProps> =
                 <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>
-                    Publishing assigns your slug securely in Supabase and activates public routing. You can unpublish or update at any time.
+                    Publishing assigns your slug securely in Firestore and activates public routing. You can unpublish or update at any time.
                   </span>
                 </div>
               </div>

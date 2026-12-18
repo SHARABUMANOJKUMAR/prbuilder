@@ -1,5 +1,7 @@
-import { supabase, isSupabaseConfigured } from '../lib/supabase.ts'
-import type { User } from '@supabase/supabase-js'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { db, storage, isFirebaseConfigured } from '../lib/firebase.ts'
+import type { AppUser } from './authService.ts'
 import type { ProfileRow, ProfileInsert, ProfileUpdate } from '../types/database.types.ts'
 
 export type Profile = ProfileRow
@@ -10,19 +12,16 @@ export const profileService = {
    * Fetch current authenticated user's profile.
    */
   async getProfile(userId: string): Promise<{ data: Profile | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+    if (!isFirebaseConfigured()) {
       return { data: null, error: null }
     }
 
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle()
-
-      if (error) throw error
-      return { data, error: null }
+      const snap = await getDoc(doc(db, 'profiles', userId))
+      if (!snap.exists()) {
+        return { data: null, error: null }
+      }
+      return { data: snap.data() as Profile, error: null }
     } catch (err) {
       return { data: null, error: err as Error }
     }
@@ -32,56 +31,50 @@ export const profileService = {
    * Update student profile fields.
    */
   async updateProfile(userId: string, updates: ProfileUpdate): Promise<{ data: Profile | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
-      return { data: null, error: new Error('Supabase is not configured.') }
+    if (!isFirebaseConfigured()) {
+      return { data: null, error: new Error('Firebase is not configured.') }
     }
 
     try {
-      // Defensive sanitization: never send null to NOT NULL columns
+      const now = new Date().toISOString()
       const cleanPayload: ProfileUpdate = {
         ...updates,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       }
       if (cleanPayload.display_name === null) cleanPayload.display_name = ''
       if (cleanPayload.headline === null) cleanPayload.headline = ''
       if (cleanPayload.location === null) cleanPayload.location = ''
       if (cleanPayload.bio === null) cleanPayload.bio = ''
 
-      // 1. Try standard update first
-      const { data: updateData, error: updateError } = await supabase
-        .from('profiles')
-        .update(cleanPayload)
-        .eq('id', userId)
-        .select()
-        .maybeSingle()
+      const profileRef = doc(db, 'profiles', userId)
+      const existingSnap = await getDoc(profileRef)
 
-      if (!updateError && updateData) {
-        return { data: updateData, error: null }
+      if (existingSnap.exists()) {
+        const merged: Profile = {
+          ...(existingSnap.data() as Profile),
+          ...cleanPayload,
+          id: userId,
+          updated_at: now,
+        }
+        await setDoc(profileRef, merged, { merge: true })
+        return { data: merged, error: null }
       }
 
-      // 2. If row does not exist yet, perform upsert to initialize the profile
-      const insertPayload: ProfileInsert = {
+      const newProfile: Profile = {
         id: userId,
         display_name: cleanPayload.display_name || 'Student Builder',
         headline: cleanPayload.headline || 'Software Engineering Student',
         location: cleanPayload.location || '',
         bio: cleanPayload.bio || '',
-        avatar_path: cleanPayload.avatar_path,
+        avatar_path: cleanPayload.avatar_path ?? null,
         onboarding_completed: cleanPayload.onboarding_completed ?? false,
-        updated_at: cleanPayload.updated_at || new Date().toISOString(),
+        is_admin: cleanPayload.is_admin ?? false,
+        created_at: now,
+        updated_at: now,
       }
 
-      const { data: upsertData, error: upsertError } = await supabase
-        .from('profiles')
-        .upsert(insertPayload)
-        .select()
-        .maybeSingle()
-
-      if (upsertError) {
-        throw upsertError || updateError
-      }
-
-      return { data: upsertData, error: null }
+      await setDoc(profileRef, newProfile)
+      return { data: newProfile, error: null }
     } catch (err) {
       console.error('profileService.updateProfile failed:', err)
       return { data: null, error: err as Error }
@@ -89,14 +82,13 @@ export const profileService = {
   },
 
   /**
-   * Upload an avatar to the avatars bucket with folder ownership check (userId/avatar.ext)
+   * Upload an avatar to Firebase Storage with folder ownership check (avatars/userId/avatar.ext)
    */
   async uploadAvatar(userId: string, file: File): Promise<{ path: string | null; publicUrl: string | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
-      return { path: null, publicUrl: null, error: new Error('Supabase is not configured.') }
+    if (!isFirebaseConfigured()) {
+      return { path: null, publicUrl: null, error: new Error('Firebase is not configured.') }
     }
 
-    // Validate size (max 5MB) and type
     if (file.size > 5 * 1024 * 1024) {
       return { path: null, publicUrl: null, error: new Error('Avatar image must be under 5MB.') }
     }
@@ -107,19 +99,13 @@ export const profileService = {
 
     try {
       const fileExt = file.name.split('.').pop() || 'png'
-      const filePath = `${userId}/avatar-${Date.now()}.${fileExt}`
+      const filePath = `avatars/${userId}/avatar-${Date.now()}.${fileExt}`
+      const storageRef = ref(storage, filePath)
 
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true })
+      await uploadBytes(storageRef, file, { contentType: file.type })
+      const publicUrl = await getDownloadURL(storageRef)
 
-      if (uploadError) throw uploadError
-
-      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(filePath)
-      const publicUrl = urlData?.publicUrl || null
-
-      // Update profile with avatar_path
-      await this.updateProfile(userId, { avatar_path: filePath })
+      await this.updateProfile(userId, { avatar_path: publicUrl })
 
       return { path: filePath, publicUrl, error: null }
     } catch (err) {
@@ -129,35 +115,26 @@ export const profileService = {
 
   /**
    * Safely synchronizes or provisions the user profile after authentication (Google OAuth or email).
-   * - Uses authenticated Supabase user ID as primary identifier.
-   * - Safely populates empty fields from metadata (full_name, name, avatar_url, picture).
-   * - STRICT: Never overwrites user-edited profile details on return logins.
-   * - STRICT: Never creates duplicate profiles.
    */
-  async syncProfileWithAuthUser(user: User): Promise<{ data: Profile | null; error: Error | null }> {
-    if (!isSupabaseConfigured()) {
+  async syncProfileWithAuthUser(user: AppUser): Promise<{ data: Profile | null; error: Error | null }> {
+    if (!isFirebaseConfigured()) {
       return { data: null, error: null }
     }
 
     try {
-      // 1. Check if profile already exists for this authenticated user ID
-      const { data: existing, error: fetchErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .maybeSingle()
-
-      if (fetchErr) {
-        console.warn('profileService: Error checking existing profile:', fetchErr)
-      }
+      const profileRef = doc(db, 'profiles', user.id)
+      const existingSnap = await getDoc(profileRef)
 
       const meta = user.user_metadata || {}
-      const metaName = (meta.full_name || meta.name || user.email?.split('@')[0] || '').trim()
-      const metaAvatar = meta.avatar_url || meta.picture || null
+      const metaName = String(
+        meta.full_name || meta.name || user.displayName || user.email?.split('@')[0] || '',
+      ).trim()
+      const metaAvatar = (meta.avatar_url || meta.picture || user.photoURL || null) as string | null
+      const now = new Date().toISOString()
 
-      if (existing) {
-        // Returning user: Only fill fields that are currently blank. Never overwrite existing user data!
-        const updates: ProfileUpdate = {}
+      if (existingSnap.exists()) {
+        const existing = existingSnap.data() as Profile
+        const updates: Partial<Profile> = {}
         let hasUpdates = false
 
         if (!existing.display_name && metaName) {
@@ -171,41 +148,33 @@ export const profileService = {
         }
 
         if (hasUpdates) {
-          const { data: updated, error: updateErr } = await supabase
-            .from('profiles')
-            .update({ ...updates, updated_at: new Date().toISOString() })
-            .eq('id', user.id)
-            .select()
-            .maybeSingle()
-
-          if (!updateErr && updated) {
-            return { data: updated, error: null }
+          const updated: Profile = {
+            ...existing,
+            ...updates,
+            updated_at: now,
           }
+          await setDoc(profileRef, updated, { merge: true })
+          return { data: updated, error: null }
         }
 
         return { data: existing, error: null }
       }
 
-      // 2. New user profile creation
-      const insertPayload: ProfileInsert = {
+      const newProfile: Profile = {
         id: user.id,
         display_name: metaName || 'Student Builder',
-        headline: meta.headline || 'Software Engineering Student',
+        headline: String(meta.headline || 'Software Engineering Student'),
         location: '',
         bio: '',
         avatar_path: metaAvatar,
         onboarding_completed: false,
-        updated_at: new Date().toISOString(),
+        is_admin: false,
+        created_at: now,
+        updated_at: now,
       }
 
-      const { data: created, error: insertErr } = await supabase
-        .from('profiles')
-        .upsert(insertPayload, { onConflict: 'id' })
-        .select()
-        .maybeSingle()
-
-      if (insertErr) throw insertErr
-      return { data: created, error: null }
+      await setDoc(profileRef, newProfile)
+      return { data: newProfile, error: null }
     } catch (err) {
       console.error('profileService.syncProfileWithAuthUser failed:', err)
       return { data: null, error: err as Error }
