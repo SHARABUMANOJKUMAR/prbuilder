@@ -212,12 +212,11 @@ test('Software', 'Production dist/ contains static HTML entry points for SEO rou
   }
 })
 
-test('Software', 'Vite config defines vendor code splitting for Firebase, Charts, PDF, ZIP, React', () => {
+test('Software', 'Vite config defines vendor code splitting for Firebase, PDF, and ZIP', () => {
   const viteCfg = fs.readFileSync(path.join(identityRoot, 'vite.config.ts'), 'utf8')
   assert(viteCfg.includes('vendor-firebase'))
-  assert(viteCfg.includes('vendor-charts'))
   assert(viteCfg.includes('vendor-pdf'))
-  assert(viteCfg.includes('vendor-react'))
+  assert(viteCfg.includes('vendor-zip'))
 })
 
 test('Software', 'Parent brand positioning "Shaivika Groups" is consistent across SEO, Footer, and index.html', () => {
